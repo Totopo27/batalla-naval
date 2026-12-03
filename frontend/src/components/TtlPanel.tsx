@@ -147,8 +147,8 @@ export function TtlPanel({ config, game, ledger }: TtlPanelProps) {
               <h4>Reglas y contador</h4>
             </header>
             <p>
-              Tamaño del tablero, flota, disparos máximos y el contador de partidas. Se leen en
-              cada llamada, de modo que cada partida las mantiene vivas.
+              Tamaño del tablero, flota, disparos máximos y el contador de partidas. Se leen al
+              consultar la configuración y al abrir cada partida, así que jugar las mantiene vivas.
             </p>
             <div className="storage-facts">
               <span>

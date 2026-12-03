@@ -1,6 +1,10 @@
 const RANKS = ["Almirante", "Capitán", "Teniente", "Grumete", "Superviviente"];
 
-export function Hero() {
+type HeroProps = {
+  maxShots: number;
+};
+
+export function Hero({ maxShots }: HeroProps) {
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-copy">
@@ -9,7 +13,7 @@ export function Hero() {
           Hunde la <em>flota</em> del almirante.
         </h1>
         <p className="hero-lead">
-          Un tablero de 10×10, una flota oculta y <strong>60 torpedos</strong>. Cada
+          Un tablero de 10×10, una flota oculta y <strong>{maxShots} torpedos</strong>. Cada
           disparo se firma con tu wallet y lo valida el contrato: las reglas, el
           resultado y el ranking viven en Stellar, no en tu navegador.
         </p>
@@ -23,7 +27,7 @@ export function Hero() {
         </div>
         <ul className="hero-facts">
           <li>5 naves · 17 celdas</li>
-          <li>60 disparos</li>
+          <li>{maxShots} disparos</li>
           <li>{RANKS.length} rangos</li>
           <li>TTL de sesión: 7 días</li>
         </ul>

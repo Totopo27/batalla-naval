@@ -12,6 +12,7 @@ import {
 import { FREIGHTER_URL } from "../lib/config";
 import type { TxPhase } from "../lib/contract";
 import { formatLedgerWindow } from "../lib/format";
+import { SESSION_THRESHOLD_LEDGERS } from "../lib/ttl";
 import { ResultPanel } from "./ResultPanel";
 import {
   IconAlert,
@@ -51,8 +52,6 @@ const MARK_LABELS: Record<CellMark, string> = {
   sunk: "barco hundido",
   afloat: "barco a la vista",
 };
-
-const SESSION_THRESHOLD_LEDGERS = 17_280;
 
 function statusCopy(phase: GamePhase, txPhase: TxPhase | null, left: number, finished: boolean): string {
   if (phase === "starting") {

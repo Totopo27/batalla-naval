@@ -1,7 +1,7 @@
 import { FLEET_CELLS, FLEET_SIZES, RANK_TIERS } from "../lib/battleship";
 import { IconCrosshair, IconShip, IconTrophy, IconWallet } from "./icons";
 
-const STEPS = [
+const stepsFor = (maxShots: number) => [
   {
     icon: IconWallet,
     title: "Conecta Freighter",
@@ -10,7 +10,7 @@ const STEPS = [
   {
     icon: IconShip,
     title: "Inicia la partida",
-    text: `El contrato coloca ${FLEET_SIZES.length} naves ocultas (${FLEET_CELLS} celdas) y te entrega 60 torpedos.`,
+    text: `El contrato coloca ${FLEET_SIZES.length} naves ocultas (${FLEET_CELLS} celdas) y te entrega ${maxShots} torpedos.`,
   },
   {
     icon: IconCrosshair,
@@ -39,7 +39,12 @@ const RANK_ACCENT: Record<string, string | undefined> = {
   Superviviente: "danger",
 };
 
-export function HowToPlay() {
+type HowToPlayProps = {
+  maxShots: number;
+};
+
+export function HowToPlay({ maxShots }: HowToPlayProps) {
+  const steps = stepsFor(maxShots);
   return (
     <section className="section" id="como-jugar" aria-labelledby="howto-title">
       <div className="section-head">
@@ -48,14 +53,14 @@ export function HowToPlay() {
             Cómo se juega
           </h2>
           <p className="section-lead">
-            Cuatro pasos y una regla: hundir la flota oculta antes de gastar los 60 torpedos.
+            Cuatro pasos y una regla: hundir la flota oculta antes de gastar los {maxShots} torpedos.
             Después, el contrato cuenta la verdad y firma tu marca.
           </p>
         </div>
       </div>
 
       <div className="howto-grid">
-        {STEPS.map((step, index) => {
+        {steps.map((step, index) => {
           const Icon = step.icon;
           return (
             <article key={step.title} className="step-card">

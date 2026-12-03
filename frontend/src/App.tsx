@@ -72,7 +72,7 @@ export default function App() {
 
       <main className="site-main" id="inicio">
         <div className="container">
-          <Hero />
+          <Hero maxShots={maxShots} />
 
           <NoticeStack notices={notices} onDismiss={dismissNotice} />
 
@@ -140,7 +140,7 @@ export default function App() {
 
           <TtlPanel config={config} game={game.view} ledger={game.ledger} />
 
-          <HowToPlay />
+          <HowToPlay maxShots={maxShots} />
 
           <section className="section" aria-label="Empezar a jugar">
             <div className="cta-strip">
