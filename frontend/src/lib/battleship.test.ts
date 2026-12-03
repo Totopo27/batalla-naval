@@ -2,15 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import {
   BOARD_SIZE,
+  FLEET_CELLS,
+  FLEET_SIZES,
   STATUS_LOST,
   STATUS_PLAYING,
   STATUS_WON,
   bitFor,
   buildBoard,
   cellLabel,
+  countCells,
   ledgersLeft,
   rankFor,
   shotPressure,
+  sunkFlags,
 } from "./battleship";
 
 const maskOf = (...cells: number[]): bigint =>
@@ -77,6 +81,48 @@ describe("buildBoard", () => {
     expect(squares[6]!.mark).toBe("afloat");
     expect(squares[7]!.mark).toBe("afloat");
     expect(squares[9]!.mark).toBe("miss");
+  });
+});
+
+describe("countCells", () => {
+  it("counts the bits set in a cell mask", () => {
+    expect(countCells(0n)).toBe(0);
+    expect(countCells(bitFor(0))).toBe(1);
+    expect(countCells(maskOf(0, 5, 99))).toBe(3);
+    expect(countCells((1n << 100n) - 1n)).toBe(100);
+  });
+});
+
+describe("sunkFlags", () => {
+  const fleet = [5, 4, 3, 3, 2];
+
+  it("marks no ship when nothing sank", () => {
+    expect(sunkFlags([], fleet)).toEqual([false, false, false, false, false]);
+  });
+
+  it("marks the ship whose length was reported", () => {
+    expect(sunkFlags([3], fleet)).toEqual([false, false, true, false, false]);
+  });
+
+  it("consumes repeated lengths instead of marking every twin", () => {
+    expect(sunkFlags([3], fleet)).toEqual([false, false, true, false, false]);
+    expect(sunkFlags([3, 3], fleet)).toEqual([false, false, true, true, false]);
+  });
+
+  it("handles sizes reported out of order", () => {
+    expect(sunkFlags([2, 5], fleet)).toEqual([true, false, false, false, true]);
+  });
+
+  it("ignores lengths that are not part of the fleet", () => {
+    expect(sunkFlags([7], fleet)).toEqual([false, false, false, false, false]);
+  });
+});
+
+describe("fleet", () => {
+  it("matches the ships the contract places", () => {
+    expect(FLEET_SIZES).toEqual([5, 4, 3, 3, 2]);
+    expect(FLEET_CELLS).toBe(17);
+    expect(FLEET_SIZES.reduce((sum, size) => sum + size, 0)).toBe(FLEET_CELLS);
   });
 });
 

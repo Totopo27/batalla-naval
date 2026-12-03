@@ -332,6 +332,38 @@
   color: var(--muted);
 }
 
+/* -------------------------------------------------------------- Restart guard */
+
+.confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgba(255, 181, 71, 0.4);
+  border-left: 3px solid var(--amber-400);
+  border-radius: var(--radius-sm);
+  background: rgba(60, 44, 12, 0.3);
+  font-size: 0.82rem;
+  animation: notice-in 260ms var(--ease-out);
+}
+
+.confirm-row svg {
+  flex: none;
+  color: var(--amber-300);
+}
+
+.confirm-row p {
+  flex: 1;
+  min-width: 14ch;
+  margin: 0;
+  color: var(--text-soft);
+}
+
+.confirm-row .btn {
+  flex: none;
+}
+
 /* ------------------------------------------------------------- Board overlay */
 
 .board-overlay {

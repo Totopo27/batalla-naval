@@ -9,6 +9,10 @@ export const STATUS_PLAYING = 0;
 export const STATUS_WON = 1;
 export const STATUS_LOST = 2;
 
+/** Hull lengths the contract places, longest first: carrier, battleship, two cruisers, patrol. */
+export const FLEET_SIZES = [5, 4, 3, 3, 2] as const;
+export const FLEET_CELLS = FLEET_SIZES.reduce((sum, size) => sum + size, 0);
+
 export type CellMark = "empty" | "miss" | "hit" | "sunk" | "afloat";
 
 export type BoardSquare = {
@@ -47,6 +51,37 @@ export function cellLabel(cell: number): string {
 
 export function isShipCell(mask: bigint, cell: number): boolean {
   return (mask & bitFor(cell)) !== 0n;
+}
+
+/** Number of cells set in a mask; the HUD uses it for the hit counter. */
+export function countCells(mask: bigint): number {
+  let total = 0;
+  for (let cell = 0; cell < CELL_COUNT; cell += 1) {
+    if ((mask & bitFor(cell)) !== 0n) total += 1;
+  }
+  return total;
+}
+
+/**
+ * Pairs the sunk lengths reported by the contract with the fleet strip, so a
+ * page reload keeps showing which ships went down. Ship order is preserved and
+ * repeated lengths (3 and 3) are consumed one at a time.
+ */
+export function sunkFlags(
+  sunkSizes: readonly number[],
+  fleetSizes: readonly number[],
+): boolean[] {
+  const pending = new Map<number, number>();
+  for (const size of sunkSizes) {
+    pending.set(size, (pending.get(size) ?? 0) + 1);
+  }
+
+  return fleetSizes.map((size) => {
+    const left = pending.get(size) ?? 0;
+    if (left === 0) return false;
+    pending.set(size, left - 1);
+    return true;
+  });
 }
 
 function cellsOf(mask: bigint): number[] {
