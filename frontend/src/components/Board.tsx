@@ -113,7 +113,7 @@ export function Board({
   const showResult = finished && dismissed !== overlayKey;
 
   return (
-    <section className="panel board-card" id="juego" aria-labelledby="board-title">
+    <section className="panel board-card" aria-labelledby="board-title">
       <div className="board-topline">
         <h2 id="board-title">
           <IconCrosshair size={18} />
