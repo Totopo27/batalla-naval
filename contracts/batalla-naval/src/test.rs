@@ -459,6 +459,29 @@ fn every_shot_pushes_the_session_ttl_back_to_seven_days() {
 }
 
 #[test]
+fn reading_a_session_does_not_extend_its_ttl() {
+    let (env, contract_id, client) = setup();
+    let player = Address::generate(&env);
+    client.new_game(&player);
+
+    // Drop the session under the renewal threshold: an abandoned board must be
+    // reclaimed even if somebody keeps looking at it.
+    env.ledger().with_mut(|ledger| {
+        ledger.sequence_number += SESSION_TTL_EXTEND_TO - DAY_LEDGERS + 100;
+    });
+
+    let key = DataKey::Game(player.clone());
+    let before = env.as_contract(&contract_id, || env.storage().temporary().get_ttl(&key));
+    assert_eq!(before, DAY_LEDGERS - 100);
+
+    let view = client.get_game(&player).unwrap();
+    assert_eq!(view.expires_at - view.current_ledger, DAY_LEDGERS - 100);
+
+    let after = env.as_contract(&contract_id, || env.storage().temporary().get_ttl(&key));
+    assert_eq!(after, before, "get_game must leave the session rent alone");
+}
+
+#[test]
 fn abandoned_sessions_expire_while_stats_survive() {
     let (env, contract_id, client) = setup();
     let player = Address::generate(&env);
