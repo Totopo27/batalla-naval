@@ -10,6 +10,25 @@ export default defineConfig({
   plugins: [react()],
   build: {
     target: "es2022",
+    rolldownOptions: {
+      output: {
+        // The wallet and the Stellar SDK are the heaviest and least frequently
+        // changed dependencies: keeping them in their own chunks means a game
+        // UI tweak does not invalidate the code a returning player has cached.
+        codeSplitting: {
+          groups: [
+            {
+              name: "stellar",
+              test: /node_modules[\\/](@stellar|@noble|@scure|bignumber|asn1|buffer)[\\/]/,
+            },
+            {
+              name: "react",
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
   },
   test: {
     environment: "node",
