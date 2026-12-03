@@ -1,7 +1,7 @@
 # Batalla Naval — Hundir la Flota del Almirante
 
 Objective: ship a complete Stellar mini-game: a Soroban contract that owns the Battleship rules (hidden fleet, shots, win/loss, leaderboard), a published frontend where a wallet connects and plays, and a README covering the game and the TTL design.
-Branch: `main` (all work). Delivery: direct work-unit commits to `main`, 20+ commits. Test runners: `cargo test` (contract), `pnpm build` + `tsc` (frontend).
+Branch: `main` (all work). Delivery: direct work-unit commits to `main`, 20+ commits. Test runners: `cargo test` (contract), `npm run build` + `tsc` (frontend).
 
 ## Specs
 
