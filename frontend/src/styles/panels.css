@@ -632,7 +632,15 @@
 }
 
 .step-card h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   font-size: 0.98rem;
+}
+
+.step-card h4 svg {
+  flex: none;
+  color: var(--sonar-300);
 }
 
 .step-card p {
@@ -701,6 +709,11 @@
   font-size: 0.72rem;
   color: var(--muted);
   white-space: nowrap;
+}
+
+.rank-foot {
+  max-width: 62ch;
+  margin-top: 1rem;
 }
 
 /* ------------------------------------------------------------------ Notices */
