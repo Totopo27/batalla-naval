@@ -33,17 +33,17 @@ En Soroban cada entrada de almacenamiento paga alquiler y caduca si nadie la ren
 
 | Almacenamiento | Qué guarda | Ventana | Umbral de renovación | Cuándo se renueva |
 | --- | --- | --- | --- | --- |
-| `temporary` | La sesión: flota, disparos, impactos, estado | **7 días** (120.960 ledgers) | 1 día | Solo al disparar |
+| `temporary` | La sesión: flota, disparos, impactos, estado | **7 días** (120.960 ledgers) | 1 día | Al crearla y al disparar |
 | `persistent` | Estadísticas por jugador y top-10 | **180 días** (3.110.400 ledgers) | 30 días | Al leerlas o escribirlas |
 | `instance` | Configuración (flota, límite, versión) y contador de partidas | **180 días** | 30 días | En cada partida |
 
 Detrás de cada decisión hay una razón:
 
-- **La sesión es `temporary` y corta** porque es lo único que puede quedar abandonado. Si alguien empieza una partida y cierra el navegador, esa entrada desaparece sola en una semana en lugar de ocupar espacio para siempre. Se renueva **solo en movimientos reales** (`fire`), no en lecturas: mirar el tablero no mantiene viva una partida que nadie está jugando.
+- **La sesión es `temporary` y corta** porque es lo único que puede quedar abandonado. Si alguien empieza una partida y cierra el navegador, esa entrada desaparece sola en una semana en lugar de ocupar espacio para siempre. Se extiende al crear la partida y en cada disparo, nunca en las lecturas: mirar el tablero no mantiene viva una partida que nadie está jugando.
 - **El umbral es 1 día y la extensión 7 días** para una sesión: mientras alguien dispara cada pocas horas, la ventana se rellena sin llegar a expirar, y el coste de extensión se paga una vez cada varios disparos, no en cada uno.
 - **Las estadísticas y el ranking son `persistent` con 180 días** porque son la memoria del juego: una victoria no puede evaporarse porque el jugador se ausentó un mes. 180 días es el máximo que permite la red, así que se renueva hasta ahí.
 - **El umbral de 30 días** evita renovar en cada lectura del ranking. Un jugador que vuelve después de un mes encuentra su historial intacto y, de paso, lo renueva.
-- **La configuración es `instance`** porque se lee en cada llamada y se renueva sola con el uso; el contador de partidas también vive ahí porque alimenta la semilla de la flota.
+- **La configuración es `instance`** porque la comparte todo el contrato: se renueva al consultarla y al abrir cada partida, no en cada llamada. El contador de partidas también vive ahí porque alimenta la semilla de la flota.
 - **`expires_at` se devuelve en `get_game`** para que la interfaz muestre la ventana real que queda (ledger actual contra `expires_at`), en lugar de un texto fijo que se desactualiza.
 
 Los números están en `contracts/batalla-naval/src/storage.rs` y el frontend los refleja en `frontend/src/lib/ttl.ts` para que la explicación visible no se separe del contrato.

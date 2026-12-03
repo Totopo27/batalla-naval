@@ -76,11 +76,21 @@ Acceptance criteria:
 
 ### L3 — Verification evidence
 
-- **Contract (S2/S8).** `cargo test -p batalla-naval`: 20 tests pass. `cargo clippy --workspace --all-targets -- -D warnings` clean. `stellar contract build` produces `target/wasm32v1-none/release/batalla_naval.wasm`.
+- **Contract (S2/S8).** `cargo test -p batalla-naval`: 21 tests pass. `cargo clippy --workspace --all-targets -- -D warnings` clean. `stellar contract build` produces `target/wasm32v1-none/release/batalla_naval.wasm`.
 - **Deploy (S5).** `CAAW5PAQTRVRL6F4NSXW4MQE4JH7PD5EELLPZ2OL4DGPVEZQNP7RLM5L` on Testnet, deployer `GB65EQY4QP2NCINYFMWGLHRIEOYJGUNXW7TSSSHM55IUJFR2JDLN4GXX`, recorded in `deployments/testnet.json`.
 - **Live game (S3/S8).** Played end to end on Testnet as `rp-carol` (`GAINYKYCTCTDO5N2KSTMY5334PEGZI2AHMA2SDNRFY2UMRKKZVHN7FEE`), game 2: `new_game` → `fire` until `status=1` at shot 56. `get_game` kept `reveal: []` while playing and returned the five hull masks after the win, `sunk_sizes [5,4,3,3,2]`, `ships_left 0`. `get_stats` → `{games:1,wins:1,losses:0,best_shots:56,total_shots:56}`; `get_leaderboard` → the 56-shot entry. Evidence log: `%TEMP%\opencode\play-game.log`.
 - **Frontend (S3).** `npx tsc -b` exit 0; `npx vitest run` 41 tests pass (board, ranks, TTL formatting, session chip, shot outcome, errors); `npm run build` clean with `react` (218 kB) and `stellar` (372 kB) split into their own chunks. Headless Edge + CDP at 390 CSS px: `scrollWidth == clientWidth == 390`, no overflowing element, no console errors. Split build boots with no failed request and the hero renders.
 - **Fixes found by the visual fixture.** The telemetry chip announced "En curso" on finished games and the HUD/result card still showed a rank after a loss; `6ae318d` fixes both with the new `sessionChip` helper and its tests. `ed7a7fc` moved the hit/sunk inference into `shotOutcome` so it is covered by tests.
 - **Repo (S7).** `Totopo27/batalla-naval`, public, default branch `main`, more than 20 commits by the author, first commit `d078504`. `.stellar`/`.soroban` identities are gitignored and no secret is tracked.
 - **Publish (S5).** Pages enabled with `build_type=workflow`, serving `https://totopo27.github.io/batalla-naval/`. `ci.yml` runs the contract tests, builds the wasm with `stellar contract build` (plain `cargo build` is rejected by `soroban-sdk`), runs clippy, and runs the frontend tests + build; `deploy.yml` publishes `frontend/dist` with `VITE_BASE_PATH=/<repo>/`. Both workflows are green on the final commit. Live check with headless Edge + CDP: HTML and every asset return 200, the hero renders, and there are zero console errors and zero failed requests.
+
+### L4 — Independent verification and advisories
+
+- The read-only verifier ran on `f080a09`: **no blockers**, 5 PASS / 3 UNVERIFIABLE, and it confirmed that every cross-artifact number agrees (TTL windows and thresholds, fleet 5/4/3/3/2 = 17 cells, 60 shots, the rank tiers, the contract id). The three UNVERIFIABLE specs are the live-network legs (a signed Testnet transaction, the public URL and the live RPC), which were verified manually in L3 with the evidence recorded there.
+- Advisories applied:
+  - `reading_a_session_does_not_extend_its_ttl` pins the S4 invariant that `get_game` never renews session rent (suite now 21 tests). The other two probes the verifier proposed already existed as `running_out_of_shots_loses_the_game` and `fire_rejects_cells_outside_the_board`.
+  - `Board.tsx` imports `SESSION_THRESHOLD_LEDGERS` from `lib/ttl.ts` instead of re-declaring `17_280`.
+  - `Hero` and `HowToPlay` take `maxShots` as a prop, so their copy follows the contract config instead of hardcoding 60.
+  - README and `TtlPanel` wording corrected: the session extends on creation and on every shot (never on reads), and instance config is renewed on `get_config` and `new_game`, not on every call.
+- Left as noted, not fixed: the whole history lands on 2026-12-03 within about two hours. The requirement is numeric (≥20 commits on `main`) and that is satisfied.
 
