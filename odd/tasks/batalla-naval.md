@@ -25,21 +25,21 @@ Acceptance criteria:
 
 | ID | Links | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | S7 | inline | pending | Repo scaffold + git + first commit |
-| T2 | S2 | inline | pending | Contract scaffold, config, errors, types |
-| T3 | S2 | inline | pending | Deterministic fleet placement + tests |
-| T4 | S2, S4 | inline | pending | new_game + temporary session + TTL |
-| T5 | S2 | inline | pending | fire: hit/miss/sunk + win/loss |
-| T6 | S2, S4 | inline | pending | Persistent stats + leaderboard + TTL |
-| T7 | S2 | inline | pending | Full contract test suite |
-| T8 | S4 | inline | pending | TTL expiration test with ledger time travel |
-| T9 | S5 | inline | pending | Build wasm + deploy to Testnet + record id |
-| T10 | S3 | inline | pending | Frontend scaffold + config |
-| T11 | S3 | inline | pending | Wallet connection + contract client |
-| T12 | S3 | inline | pending | Board UI + game flow + result/reveal |
-| T13 | S3 | inline | pending | Leaderboard, stats, TTL/session display, polish |
-| T14 | S5 | inline | pending | GitHub repo + push + Pages deployment |
-| T15 | S6, S8 | inline | pending | Full README + final end-to-end verification |
+| T1 | S7 | inline | done | `d078504` repo scaffold; 21 commits on `main` |
+| T2 | S2 | inline | done | `d1234ad` config, errors, types, storage |
+| T3 | S2 | inline | done | `3cc50bf` fleet placement + tests |
+| T4 | S2, S4 | inline | done | `b620709` `new_game` + temporary session + TTL |
+| T5 | S2 | inline | done | `b4cf19c` `fire`: miss/hit/sunk + win/loss |
+| T6 | S2, S4 | inline | done | `c710f79` persistent stats + leaderboard |
+| T7 | S2 | inline | done | `17e93fc` contract suite: 20 tests green |
+| T8 | S4 | inline | done | `b3fe6f2` TTL expiry test with ledger time travel |
+| T9 | S5 | inline | done | `228af5a`, `9072188`; deployed `CAAW5PAQ…5L` |
+| T10 | S3 | inline | done | `487eff0`, `0a5384a` frontend scaffold + bindings |
+| T11 | S3 | inline | done | `a061275` Freighter + contract client |
+| T12 | S3 | inline | done | `b6ea1b4` board, game flow, result/reveal |
+| T13 | S3 | inline | done | `6ae318d`, `ed7a7fc` HUD status, leaderboard, TTL panel |
+| T14 | S5 | inline | done | `764f464` CI + Pages; repo `Totopo27/batalla-naval` pushed |
+| T15 | S6, S8 | inline | done | `953a699` README; end-to-end Testnet run in L3 |
 
 ## Log
 
@@ -73,3 +73,14 @@ Acceptance criteria:
 - Environment: Rust 1.99.1 + `wasm32v1-none`, Stellar CLI 30.0.1, Node 26, `gh` authenticated as `Totopo27` with `repo` scope. Testnet healthy (ledger ~6,057,797).
 - Design: 10x10 board, fleet of 5 ships (5,4,3,3,2 = 17 cells), shot limit 60. Hidden fleet generated deterministically from ledger entropy. Session in `temporary`, stats/leaderboard in `persistent`, config in `instance`.
 - TTL rationale: a game is transient and must not pay long-term rent; stats and leaderboard must survive; config is contract-wide. Session TTL = 7 days (120,960 ledgers), extended on every shot; stats/leaderboard TTL = 180 days (3,110,400 ledgers, the network maximum), extended on every write; instance config TTL = 180 days, extended on every read/write that touches it.
+
+### L3 — Verification evidence
+
+- **Contract (S2/S8).** `cargo test -p batalla-naval`: 20 tests pass. `cargo clippy --workspace --all-targets -- -D warnings` clean. `stellar contract build` produces `target/wasm32v1-none/release/batalla_naval.wasm`.
+- **Deploy (S5).** `CAAW5PAQTRVRL6F4NSXW4MQE4JH7PD5EELLPZ2OL4DGPVEZQNP7RLM5L` on Testnet, deployer `GB65EQY4QP2NCINYFMWGLHRIEOYJGUNXW7TSSSHM55IUJFR2JDLN4GXX`, recorded in `deployments/testnet.json`.
+- **Live game (S3/S8).** Played end to end on Testnet as `rp-carol` (`GAINYKYCTCTDO5N2KSTMY5334PEGZI2AHMA2SDNRFY2UMRKKZVHN7FEE`), game 2: `new_game` → `fire` until `status=1` at shot 56. `get_game` kept `reveal: []` while playing and returned the five hull masks after the win, `sunk_sizes [5,4,3,3,2]`, `ships_left 0`. `get_stats` → `{games:1,wins:1,losses:0,best_shots:56,total_shots:56}`; `get_leaderboard` → the 56-shot entry. Evidence log: `%TEMP%\opencode\play-game.log`.
+- **Frontend (S3).** `npx tsc -b` exit 0; `npx vitest run` 41 tests pass (board, ranks, TTL formatting, session chip, shot outcome, errors); `npm run build` clean with `react` (218 kB) and `stellar` (372 kB) split into their own chunks. Headless Edge + CDP at 390 CSS px: `scrollWidth == clientWidth == 390`, no overflowing element, no console errors. Split build boots with no failed request and the hero renders.
+- **Fixes found by the visual fixture.** The telemetry chip announced "En curso" on finished games and the HUD/result card still showed a rank after a loss; `6ae318d` fixes both with the new `sessionChip` helper and its tests. `ed7a7fc` moved the hit/sunk inference into `shotOutcome` so it is covered by tests.
+- **Repo (S7).** `Totopo27/batalla-naval`, public, default branch `main`, 21 commits by the author, first commit `d078504`. `.stellar`/`.soroban` identities are gitignored and no secret is tracked.
+- **Publish (S5).** Pages enabled with `build_type=workflow`; `ci.yml` runs contract tests + clippy and the frontend tests + build; `deploy.yml` publishes `frontend/dist` with `VITE_BASE_PATH=/<repo>/`.
+
