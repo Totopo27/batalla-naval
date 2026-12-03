@@ -1,0 +1,133 @@
+/** Everything the board and the HUD need, without touching the network. */
+
+export const BOARD_SIZE = 10;
+export const CELL_COUNT = BOARD_SIZE * BOARD_SIZE;
+export const COLUMN_LABELS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"] as const;
+
+/** Mirrors `types.rs`; the contract exposes plain `u32` statuses. */
+export const STATUS_PLAYING = 0;
+export const STATUS_WON = 1;
+export const STATUS_LOST = 2;
+
+export type CellMark = "empty" | "miss" | "hit" | "sunk" | "afloat";
+
+export type BoardSquare = {
+  /** 0..99, row-major: A1 is 0 and J10 is 99. */
+  index: number;
+  row: number;
+  col: number;
+  label: string;
+  mark: CellMark;
+};
+
+/** The subset of `GameView` the board reads, so the builder stays testable. */
+export type BoardInput = {
+  shots: bigint;
+  hits: bigint;
+  status: number;
+  reveal: readonly bigint[];
+};
+
+export function bitFor(cell: number): bigint {
+  return 1n << BigInt(cell);
+}
+
+export function rowOf(cell: number): number {
+  return Math.floor(cell / BOARD_SIZE);
+}
+
+export function colOf(cell: number): number {
+  return cell % BOARD_SIZE;
+}
+
+export function cellLabel(cell: number): string {
+  if (cell < 0 || cell >= CELL_COUNT) return "??";
+  return `${COLUMN_LABELS[colOf(cell)]}${rowOf(cell) + 1}`;
+}
+
+export function isShipCell(mask: bigint, cell: number): boolean {
+  return (mask & bitFor(cell)) !== 0n;
+}
+
+function cellsOf(mask: bigint): number[] {
+  const cells: number[] = [];
+  for (let cell = 0; cell < CELL_COUNT; cell += 1) {
+    if ((mask & bitFor(cell)) !== 0n) cells.push(cell);
+  }
+  return cells;
+}
+
+/**
+ * Turns the three bitmasks into a full 10x10 grid.
+ *
+ * While the session runs the fleet stays hidden, so a cell is only a miss or a
+ * hit. Once the contract reveals it, sunk and surviving hulls are painted too.
+ */
+export function buildBoard({ shots, hits, status, reveal }: BoardInput): BoardSquare[] {
+  const sunk = new Set<number>();
+  const afloat = new Set<number>();
+
+  if (status !== STATUS_PLAYING) {
+    for (const mask of reveal) {
+      const cells = cellsOf(mask);
+      if (cells.length === 0) continue;
+      const destroyed = cells.every((cell) => (hits & bitFor(cell)) !== 0n);
+      for (const cell of cells) (destroyed ? sunk : afloat).add(cell);
+    }
+  }
+
+  const squares: BoardSquare[] = [];
+  for (let index = 0; index < CELL_COUNT; index += 1) {
+    const bit = bitFor(index);
+    let mark: CellMark = "empty";
+    if ((shots & bit) !== 0n) {
+      mark = (hits & bit) !== 0n ? "hit" : "miss";
+    }
+    if (sunk.has(index)) {
+      mark = "sunk";
+    } else if (afloat.has(index) && mark === "empty") {
+      mark = "afloat";
+    }
+    squares.push({
+      index,
+      row: rowOf(index),
+      col: colOf(index),
+      label: cellLabel(index),
+      mark,
+    });
+  }
+  return squares;
+}
+
+export function isShotAt(shots: bigint, cell: number): boolean {
+  return (shots & bitFor(cell)) !== 0n;
+}
+
+export type RankTier = {
+  /** Best shot count that still earns this rank. */
+  max: number;
+  name: string;
+  blurb: string;
+};
+
+export const RANK_TIERS: readonly RankTier[] = [
+  { max: 25, name: "Almirante", blurb: "25 disparos o menos" },
+  { max: 35, name: "Capitán", blurb: "26 a 35 disparos" },
+  { max: 45, name: "Teniente", blurb: "36 a 45 disparos" },
+  { max: 55, name: "Grumete", blurb: "46 a 55 disparos" },
+  { max: Number.POSITIVE_INFINITY, name: "Superviviente", blurb: "56 disparos o más" },
+];
+
+export function rankFor(shotsUsed: number): RankTier {
+  return RANK_TIERS.find((tier) => shotsUsed <= tier.max) ?? RANK_TIERS[RANK_TIERS.length - 1]!;
+}
+
+/** Ledgers before the temporary session entry is reclaimed by the network. */
+export function ledgersLeft(expiresAt: number, currentLedger: number): number {
+  return Math.max(0, expiresAt - currentLedger);
+}
+
+export function shotPressure(shotsUsed: number, maxShots: number): number {
+  if (maxShots <= 0) return 0;
+  return Math.min(1, Math.max(0, shotsUsed / maxShots));
+}

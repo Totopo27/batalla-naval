@@ -27,7 +27,7 @@ const RULES: ContractRule[] = [
       tone: "warning",
       title: "No hay partida activa",
       detail:
-        "La sesión anterior caducó (vive en almacenamiento temporal) o todavía no empezaste una. Iniciá una partida nueva.",
+        "La sesión anterior caducó (vive en almacenamiento temporal) o todavía no empezaste una. Inicia una partida nueva.",
     }),
   },
   {
@@ -43,7 +43,7 @@ const RULES: ContractRule[] = [
     notice: () => ({
       tone: "warning",
       title: "Ya disparaste ahí",
-      detail: "Elegí una celda que todavía no tenga marca en el tablero.",
+      detail: "Elige una celda que todavía no tenga marca en el tablero.",
     }),
   },
   {
@@ -51,7 +51,7 @@ const RULES: ContractRule[] = [
     notice: () => ({
       tone: "info",
       title: "La partida ya terminó",
-      detail: "Revisá el resultado o iniciá una partida nueva para volver a jugar.",
+      detail: "Revisa el resultado o inicia una partida nueva para volver a jugar.",
     }),
   },
 ];
@@ -94,7 +94,7 @@ export function describeError(error: unknown, address?: string): Notice {
       tone: "error",
       title: "Freighter no está disponible",
       detail:
-        "Instalá la extensión, desbloqueala y permití este sitio. Mientras tanto podés mirar el ranking y las reglas.",
+        "Instala la extensión, desbloquéala y permite este sitio. Mientras tanto puedes mirar el ranking y las reglas.",
       action: { label: "Instalar Freighter", href: FREIGHTER_URL },
     };
   }
@@ -104,7 +104,7 @@ export function describeError(error: unknown, address?: string): Notice {
       tone: "error",
       title: "La cuenta no tiene fondos",
       detail:
-        "Una cuenta sin XLM no puede pagar el fee de la red. Pedile lumens de prueba a Friendbot y volvé a intentar.",
+        "Una cuenta sin XLM no puede pagar el fee de la red. Pídele lumens de prueba a Friendbot y vuelve a intentar.",
       ...(address ? { action: { label: "Pedir XLM a Friendbot", href: friendbotUrl(address) } } : {}),
     };
   }
@@ -113,7 +113,7 @@ export function describeError(error: unknown, address?: string): Notice {
     return {
       tone: "error",
       title: "Testnet no respondió",
-      detail: "El RPC público tardó demasiado o rechazó la conexión. Probá de nuevo en unos segundos.",
+      detail: "El RPC público tardó demasiado o rechazó la conexión. Prueba de nuevo en unos segundos.",
     };
   }
 
@@ -128,6 +128,6 @@ export function describeError(error: unknown, address?: string): Notice {
   return {
     tone: "error",
     title: "Algo salió mal",
-    detail: raw || "No pudimos completar la operación. Probá de nuevo.",
+    detail: raw || "No pudimos completar la operación. Prueba de nuevo.",
   };
 }
