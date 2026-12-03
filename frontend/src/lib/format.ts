@@ -25,8 +25,13 @@ export function formatLedgerWindow(ledgers: number): string {
   return formatSeconds(ledgers * LEDGER_SECONDS);
 }
 
-/** Contract timestamps are Unix seconds taken from the ledger close time. */
-export function formatDateTime(unixSeconds: number): string {
+/** `GB65…4GXX`, short enough for a button and still unambiguous. */
+export function shortAddress(address: string): string {
+  if (address.length <= 12) return address;
+  return `${address.slice(0, 4)}…${address.slice(-4)}`;
+}
+
+/** Contract timestamps are Unix seconds taken from the ledger close time. */export function formatDateTime(unixSeconds: number): string {
   if (!unixSeconds) return "—";
   return new Date(unixSeconds * 1000).toLocaleString("es", {
     day: "2-digit",

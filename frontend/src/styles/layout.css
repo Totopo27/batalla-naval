@@ -189,6 +189,21 @@
   overflow-wrap: anywhere;
 }
 
+.wallet-menu a {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-soft);
+  font-size: 0.85rem;
+}
+
+.wallet-menu a:hover {
+  background: rgba(47, 222, 209, 0.1);
+  color: var(--sonar-300);
+}
+
 .wallet-menu button {
   display: flex;
   width: 100%;
@@ -523,6 +538,13 @@
   font-family: var(--font-mono);
   font-size: 0.7rem;
   color: var(--faint);
+}
+
+.footer-contract {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .address-copy {

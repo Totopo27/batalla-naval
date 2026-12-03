@@ -149,8 +149,9 @@ export function useGame(address: string | null, options: Options = {}): Game {
       if (next.status === STATUS_PLAYING || finishedRef.current === key) return;
       finishedRef.current = key;
       onFinished?.();
+      void refreshStats(next.player);
     },
-    [onFinished],
+    [onFinished, refreshStats],
   );
 
   const start = useCallback(async () => {

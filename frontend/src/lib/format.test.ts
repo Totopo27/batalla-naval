@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatDateTime, formatLedgerWindow, formatSeconds } from "./format";
+import {
+  formatDate,
+  formatDateTime,
+  formatLedgerWindow,
+  formatSeconds,
+  shortAddress,
+} from "./format";
 
 describe("formatSeconds", () => {
   it("describes a full week", () => {
@@ -28,6 +34,18 @@ describe("formatLedgerWindow", () => {
 
   it("converts a partially spent window", () => {
     expect(formatLedgerWindow(720)).toBe("1 h");
+  });
+});
+
+describe("shortAddress", () => {
+  it("keeps both ends of a stellar address", () => {
+    expect(shortAddress("GB65EQY4QP2NCINYFMWGLHRIEOYJGUNXW7TSSSHM55IUJFR2JDLN4GXX")).toBe(
+      "GB65…4GXX",
+    );
+  });
+
+  it("leaves short values untouched", () => {
+    expect(shortAddress("GABC")).toBe("GABC");
   });
 });
 

@@ -1,6 +1,6 @@
 import type { LeaderboardEntry } from "batalla-naval-client";
 
-import { formatDate } from "../lib/format";
+import { formatDate, shortAddress } from "../lib/format";
 import { IconTrophy } from "./icons";
 
 type LeaderboardProps = {
@@ -9,15 +9,10 @@ type LeaderboardProps = {
   address: string | null;
 };
 
-function shorten(address: string): string {
-  if (address.length <= 12) return address;
-  return `${address.slice(0, 4)}…${address.slice(-4)}`;
-}
-
 /** Only wins are ranked, ordered by fewest shots and then by earliest date. */
 export function Leaderboard({ entries, loading, address }: LeaderboardProps) {
   return (
-    <section className="panel" id="ranking" aria-labelledby="leaderboard-title">
+    <section className="panel" aria-labelledby="leaderboard-title">
       <div className="panel-head">
         <h2 className="panel-title" id="leaderboard-title">
           <IconTrophy size={17} />
@@ -57,7 +52,7 @@ export function Leaderboard({ entries, loading, address }: LeaderboardProps) {
                     {entry.player.slice(-2)}
                   </span>
                   <span className="lb-address" title={entry.player}>
-                    {shorten(entry.player)}
+                    {shortAddress(entry.player)}
                   </span>
                   {you ? <span className="lb-you">Tú</span> : null}
                 </span>
