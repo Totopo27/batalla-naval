@@ -179,6 +179,27 @@ export function ledgersLeft(expiresAt: number, currentLedger: number): number {
   return Math.max(0, expiresAt - currentLedger);
 }
 
+/** The part of a shot the log cares about, taken from two on-chain views. */
+export type ShotOutcomeInput = {
+  hits: bigint;
+  ships_left: number;
+};
+
+/**
+ * The contract answers a shot with the whole board, so the log has to infer
+ * what happened. A hit that did not shrink the fleet is an impact; a hit that
+ * did sink one is a sinking. The comparison is against the previous view
+ * because a single ship can be the last of the fleet.
+ */
+export function shotOutcome(
+  previous: ShotOutcomeInput,
+  next: ShotOutcomeInput,
+  cell: number,
+): "miss" | "hit" | "sunk" {
+  if ((next.hits & bitFor(cell)) === 0n) return "miss";
+  return next.ships_left < previous.ships_left ? "sunk" : "hit";
+}
+
 export function shotPressure(shotsUsed: number, maxShots: number): number {
   if (maxShots <= 0) return 0;
   return Math.min(1, Math.max(0, shotsUsed / maxShots));

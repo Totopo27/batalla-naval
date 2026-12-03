@@ -14,6 +14,7 @@ import {
   ledgersLeft,
   rankFor,
   sessionChip,
+  shotOutcome,
   shotPressure,
   sunkFlags,
 } from "./battleship";
@@ -165,5 +166,26 @@ describe("sessionChip", () => {
 
   it("uses a muted chip when there is no session", () => {
     expect(sessionChip(null)).toEqual({ label: "En puerto", tone: "muted" });
+  });
+});
+
+describe("shotOutcome", () => {
+  const before = { hits: maskOf(), ships_left: 5 };
+
+  it("calls an empty cell water", () => {
+    expect(shotOutcome(before, { hits: maskOf(), ships_left: 5 }, 42)).toBe("miss");
+  });
+
+  it("calls a hit that leaves the fleet size alone an impact", () => {
+    expect(shotOutcome(before, { hits: maskOf(42), ships_left: 5 }, 42)).toBe("hit");
+  });
+
+  it("calls a hit that shrinks the fleet a sinking", () => {
+    expect(shotOutcome(before, { hits: maskOf(42), ships_left: 4 }, 42)).toBe("sunk");
+  });
+
+  it("compares the fleet against the previous view, not the fleet size itself", () => {
+    const almost = { hits: maskOf(0, 1), ships_left: 1 };
+    expect(shotOutcome(almost, { hits: maskOf(0, 1, 2), ships_left: 0 }, 2)).toBe("sunk");
   });
 });

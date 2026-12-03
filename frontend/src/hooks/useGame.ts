@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GameView, PlayerStats } from "batalla-naval-client";
 
-import { STATUS_PLAYING, bitFor, cellLabel } from "../lib/battleship";
+import { STATUS_PLAYING, bitFor, cellLabel, shotOutcome } from "../lib/battleship";
 import type { TxPhase } from "../lib/contract";
 import { fireAt, latestLedger, readGame, readStats, startGame } from "../lib/contract";
 import type { Notice } from "../lib/errors";
@@ -61,11 +61,6 @@ function saveLog(address: string, gameId: number, entries: LogEntry[]): void {
   } catch {
     /* The log is a convenience; the board always mirrors on-chain state. */
   }
-}
-
-function outcomeOf(previous: GameView, next: GameView, cell: number): ShotOutcome {
-  if ((next.hits & bitFor(cell)) === 0n) return "miss";
-  return next.ships_left < previous.ships_left ? "sunk" : "hit";
 }
 
 /**
@@ -203,7 +198,7 @@ export function useGame(address: string | null, options: Options = {}): Game {
               shot: next.shots_used,
               cell,
               label: cellLabel(cell),
-              outcome: outcomeOf(previous, next, cell),
+              outcome: shotOutcome(previous, next, cell),
             };
             const merged = [...log, entry];
             setLog(merged);
