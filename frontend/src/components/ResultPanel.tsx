@@ -38,7 +38,7 @@ export function ResultPanel({ game, onPlayAgain, onInspect }: ResultPanelProps) 
           </div>
           <div>
             <dt>Rango</dt>
-            <dd>{rank.name}</dd>
+            <dd>{won ? rank.name : "Sin rango"}</dd>
           </div>
           <div>
             <dt>{won ? "Sobrantes" : "A flote"}</dt>

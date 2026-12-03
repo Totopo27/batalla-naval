@@ -3,8 +3,11 @@ import type { GameView } from "batalla-naval-client";
 import {
   FLEET_CELLS,
   FLEET_SIZES,
+  STATUS_LOST,
+  STATUS_WON,
   countCells,
   rankFor,
+  sessionChip,
   shotPressure,
   sunkFlags,
 } from "../lib/battleship";
@@ -35,14 +38,19 @@ export function Hud({ game, maxShots }: HudProps) {
   const rank = rankFor(shotsUsed);
   const pressure = shotPressure(shotsUsed, limit);
   const tone = pressure >= 0.9 ? "danger" : pressure >= 0.7 ? "amber" : undefined;
+  const chip = sessionChip(game ? game.status : null);
+  // The rank projects an in-progress game and certifies a victory, but a lost
+  // game has no position to report.
+  const shownRank = game !== null && game.status !== STATUS_LOST;
+  const ranked = game !== null && game.status === STATUS_WON;
 
   return (
     <section className="panel hud" aria-labelledby="hud-title">
       <div className="hud-head">
         <h3 id="hud-title">Telemetría</h3>
-        <span className="chip" data-tone={game ? undefined : "muted"}>
+        <span className="chip" data-tone={chip.tone}>
           <span className="dot" />
-          {game ? "En curso" : "En puerto"}
+          {chip.label}
         </span>
       </div>
 
@@ -98,7 +106,7 @@ export function Hud({ game, maxShots }: HudProps) {
         </div>
         <div className="metric">
           <dt>Rango</dt>
-          <dd>{rank.name}</dd>
+          <dd>{shownRank ? rank.name : "—"}</dd>
         </div>
       </dl>
 
@@ -121,7 +129,13 @@ export function Hud({ game, maxShots }: HudProps) {
       <p className="rank-hint">
         <IconTrophy size={16} />
         <span>
-          {game ? (
+          {ranked ? (
+            <>
+              Rango final: <strong>{rank.name}</strong>. {rank.blurb}.
+            </>
+          ) : game && game.status === STATUS_LOST ? (
+            <>La flota escapó. El rango solo se otorga cuando hundes las cinco naves.</>
+          ) : game ? (
             <>
               Vas por <strong>{rank.name}</strong>. {rank.blurb}.
             </>

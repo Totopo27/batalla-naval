@@ -13,6 +13,7 @@ import {
   countCells,
   ledgersLeft,
   rankFor,
+  sessionChip,
   shotPressure,
   sunkFlags,
 } from "./battleship";
@@ -152,5 +153,17 @@ describe("session helpers", () => {
     expect(shotPressure(30, 60)).toBe(0.5);
     expect(shotPressure(90, 60)).toBe(1);
     expect(shotPressure(5, 0)).toBe(0);
+  });
+});
+
+describe("sessionChip", () => {
+  it("reads the session status the contract reports", () => {
+    expect(sessionChip(STATUS_PLAYING)).toEqual({ label: "En curso", tone: undefined });
+    expect(sessionChip(STATUS_WON)).toEqual({ label: "Victoria", tone: undefined });
+    expect(sessionChip(STATUS_LOST)).toEqual({ label: "Derrota", tone: "danger" });
+  });
+
+  it("uses a muted chip when there is no session", () => {
+    expect(sessionChip(null)).toEqual({ label: "En puerto", tone: "muted" });
   });
 });

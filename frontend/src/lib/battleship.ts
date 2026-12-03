@@ -157,6 +157,23 @@ export function rankFor(shotsUsed: number): RankTier {
   return RANK_TIERS.find((tier) => shotsUsed <= tier.max) ?? RANK_TIERS[RANK_TIERS.length - 1]!;
 }
 
+export type SessionChip = {
+  label: string;
+  /** Tone understood by `.chip[data-tone]`; `undefined` is the live sonar tone. */
+  tone?: "muted" | "danger";
+};
+
+/**
+ * The telemetry chip is a status readout, not decoration: a finished session
+ * must not keep announcing itself as running.
+ */
+export function sessionChip(status: number | null): SessionChip {
+  if (status === null) return { label: "En puerto", tone: "muted" };
+  if (status === STATUS_WON) return { label: "Victoria", tone: undefined };
+  if (status === STATUS_LOST) return { label: "Derrota", tone: "danger" };
+  return { label: "En curso", tone: undefined };
+}
+
 /** Ledgers before the temporary session entry is reclaimed by the network. */
 export function ledgersLeft(expiresAt: number, currentLedger: number): number {
   return Math.max(0, expiresAt - currentLedger);
