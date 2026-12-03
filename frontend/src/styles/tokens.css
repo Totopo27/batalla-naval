@@ -1,0 +1,68 @@
+/* Design tokens for the command bridge: deep navy, sonar teal, warning amber. */
+:root {
+  color-scheme: dark;
+
+  --font-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Mono", ui-monospace, monospace;
+
+  --ink-950: #02070d;
+  --ink-900: #030b14;
+  --ink-850: #05111d;
+  --ink-800: #071827;
+  --ink-700: #0a2133;
+  --ink-600: #0f2c42;
+  --ink-500: #16394f;
+
+  --text: #e7f2f8;
+  --text-soft: #b8cdda;
+  --muted: #86a3b7;
+  --faint: #5d7a8e;
+
+  --sonar-50: #e6fffb;
+  --sonar-200: #9ff8ee;
+  --sonar-300: #5ceee2;
+  --sonar-400: #2fded1;
+  --sonar-500: #14c4ba;
+  --sonar-700: #0b7f7c;
+
+  --amber-300: #ffd08a;
+  --amber-400: #ffb547;
+  --amber-500: #f59e0b;
+
+  --danger-300: #ff9aa2;
+  --danger-400: #ff5d6c;
+  --danger-600: #d92d40;
+
+  --ok-400: #5ce1a0;
+  --violet-400: #a78bfa;
+
+  --line: rgba(120, 190, 225, 0.14);
+  --line-strong: rgba(120, 200, 230, 0.28);
+  --glass: rgba(8, 24, 38, 0.72);
+  --glass-soft: rgba(9, 27, 42, 0.55);
+
+  --glow-sonar: 0 0 0 1px rgba(47, 222, 209, 0.35), 0 0 28px rgba(47, 222, 209, 0.16);
+  --shadow-panel: 0 24px 60px -32px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+
+  --max-width: 1180px;
+  --header-height: 72px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}

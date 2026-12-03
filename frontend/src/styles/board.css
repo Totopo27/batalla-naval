@@ -1,0 +1,496 @@
+/* The battlefield: coordinate rulers, cells, markers and the end-of-game reveal. */
+.board-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+}
+
+.board-topline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.board-topline h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+}
+
+.board-topline h2 svg {
+  color: var(--sonar-300);
+}
+
+.board-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.board-shell {
+  position: relative;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(47, 222, 209, 0.09), transparent 55%),
+    rgba(2, 10, 18, 0.72);
+}
+
+.board-frame {
+  display: grid;
+  grid-template-columns: 1.55rem minmax(0, 1fr);
+  grid-template-rows: 1.55rem minmax(0, 1fr);
+  gap: 5px;
+}
+
+.board-corner {
+  border-radius: var(--radius-xs);
+  background: linear-gradient(135deg, rgba(47, 222, 209, 0.1), transparent);
+}
+
+.board-cols,
+.board-rows {
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: clamp(0.58rem, 1.1vw, 0.72rem);
+  letter-spacing: 0.05em;
+  user-select: none;
+}
+
+.board-cols {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  align-items: center;
+}
+
+.board-cols span {
+  text-align: center;
+}
+
+.board-rows {
+  display: grid;
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  align-items: center;
+}
+
+.board-rows span {
+  text-align: center;
+}
+
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  gap: clamp(2px, 0.4vw, 4px);
+  aspect-ratio: 1;
+  touch-action: manipulation;
+}
+
+.cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid rgba(120, 190, 225, 0.16);
+  border-radius: clamp(4px, 0.7vw, 7px);
+  background: rgba(8, 27, 43, 0.66);
+  transition:
+    transform 140ms var(--ease-out),
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.cell::before {
+  content: "";
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(120, 190, 225, 0.22);
+  transition: opacity 140ms ease;
+}
+
+.cell:hover:not(:disabled),
+.cell:focus-visible:not(:disabled) {
+  z-index: 2;
+  border-color: var(--sonar-300);
+  background: rgba(47, 222, 209, 0.14);
+  transform: translateY(-1px) scale(1.06);
+  box-shadow: 0 0 0 1px rgba(47, 222, 209, 0.4), 0 8px 18px -10px rgba(47, 222, 209, 0.8);
+}
+
+.cell:hover:not(:disabled)::before {
+  opacity: 0;
+}
+
+.cell:disabled {
+  cursor: default;
+}
+
+.cell-marker {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+/* Miss: a hollow sonar ring. */
+.cell[data-shot="miss"] {
+  background: rgba(4, 18, 30, 0.85);
+  border-color: rgba(86, 158, 190, 0.22);
+}
+
+.cell[data-shot="miss"]::before {
+  opacity: 0;
+}
+
+.cell[data-shot="miss"] .cell-marker::before {
+  content: "";
+  width: 34%;
+  aspect-ratio: 1;
+  border: 2px solid rgba(120, 190, 225, 0.42);
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(120, 190, 225, 0.18);
+}
+
+/* Hit: amber cross, the ship is burning. */
+.cell[data-shot="hit"] {
+  background: linear-gradient(160deg, rgba(255, 181, 71, 0.26), rgba(217, 45, 64, 0.22));
+  border-color: rgba(255, 181, 71, 0.55);
+  box-shadow: inset 0 0 16px rgba(255, 181, 71, 0.18);
+}
+
+.cell[data-shot="hit"]::before {
+  opacity: 0;
+}
+
+.cell[data-shot="hit"] .cell-marker::before,
+.cell[data-shot="hit"] .cell-marker::after,
+.cell[data-mark="sunk"] .cell-marker::before,
+.cell[data-mark="sunk"] .cell-marker::after {
+  content: "";
+  position: absolute;
+  width: 52%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--amber-300);
+}
+
+.cell[data-shot="hit"] .cell-marker::before,
+.cell[data-mark="sunk"] .cell-marker::before {
+  transform: rotate(45deg);
+}
+
+.cell[data-shot="hit"] .cell-marker::after,
+.cell[data-mark="sunk"] .cell-marker::after {
+  transform: rotate(-45deg);
+}
+
+/* Sunk: deeper red, the wreck. */
+.cell[data-mark="sunk"] {
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(217, 45, 64, 0.34) 0 3px,
+      rgba(120, 20, 32, 0.34) 3px 6px
+    );
+  border-color: rgba(255, 93, 108, 0.6);
+}
+
+.cell[data-mark="sunk"]::before {
+  opacity: 0;
+}
+
+.cell[data-mark="sunk"] .cell-marker::before,
+.cell[data-mark="sunk"] .cell-marker::after {
+  background: var(--danger-300);
+}
+
+/* Revealed but still afloat: a teal silhouette after the game ends. */
+.cell[data-mark="afloat"] {
+  border-color: rgba(47, 222, 209, 0.4);
+  background: rgba(47, 222, 209, 0.1);
+}
+
+.cell[data-mark="afloat"]::before {
+  opacity: 0;
+}
+
+.cell[data-mark="afloat"] .cell-marker::before {
+  content: "";
+  width: 58%;
+  height: 34%;
+  border: 1px solid var(--sonar-300);
+  border-radius: 3px;
+  background: rgba(47, 222, 209, 0.16);
+}
+
+/* Latest shot feedback. */
+.cell[data-last="true"] {
+  animation: cell-ping 900ms var(--ease-out);
+  z-index: 3;
+}
+
+@keyframes cell-ping {
+  0% {
+    box-shadow: 0 0 0 0 rgba(47, 222, 209, 0.8);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(47, 222, 209, 0);
+  }
+}
+
+/* A shot waiting for the wallet and the network. */
+.cell[data-pending="true"] {
+  border-color: var(--sonar-300);
+  background: rgba(47, 222, 209, 0.16);
+}
+
+.cell[data-pending="true"] .cell-marker::before {
+  content: "";
+  width: 44%;
+  aspect-ratio: 1;
+  border: 2px solid rgba(47, 222, 209, 0.35);
+  border-top-color: var(--sonar-300);
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --------------------------------------------------------------- Board meta */
+
+.board-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.board-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(120, 190, 225, 0.3);
+  background: rgba(8, 27, 43, 0.8);
+}
+
+.legend-dot[data-kind="miss"] {
+  border-color: rgba(120, 190, 225, 0.5);
+  background: rgba(4, 18, 30, 0.9);
+}
+
+.legend-dot[data-kind="hit"] {
+  border-color: rgba(255, 181, 71, 0.7);
+  background: rgba(255, 181, 71, 0.4);
+}
+
+.legend-dot[data-kind="sunk"] {
+  border-color: rgba(255, 93, 108, 0.7);
+  background: rgba(217, 45, 64, 0.5);
+}
+
+.legend-dot[data-kind="afloat"] {
+  border-color: rgba(47, 222, 209, 0.6);
+  background: rgba(47, 222, 209, 0.22);
+}
+
+.board-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.board-actions .status-text {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------- Board overlay */
+
+.board-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: rgba(2, 8, 14, 0.82);
+  backdrop-filter: blur(4px);
+  animation: overlay-in 320ms var(--ease-out);
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.overlay-card {
+  width: min(420px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: clamp(1.1rem, 2.5vw, 1.6rem);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, var(--ink-850), var(--ink-900));
+  box-shadow: 0 40px 80px -40px #000;
+  text-align: center;
+}
+
+.overlay-card[data-tone="won"] {
+  border-color: rgba(255, 181, 71, 0.45);
+  box-shadow: 0 0 60px -24px rgba(255, 181, 71, 0.45);
+}
+
+.overlay-card[data-tone="lost"] {
+  border-color: rgba(255, 93, 108, 0.4);
+}
+
+.overlay-icon {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: rgba(47, 222, 209, 0.1);
+  color: var(--sonar-300);
+}
+
+.overlay-card[data-tone="won"] .overlay-icon {
+  border-color: rgba(255, 181, 71, 0.5);
+  background: rgba(255, 181, 71, 0.12);
+  color: var(--amber-300);
+}
+
+.overlay-card[data-tone="lost"] .overlay-icon {
+  border-color: rgba(255, 93, 108, 0.45);
+  background: rgba(255, 93, 108, 0.12);
+  color: var(--danger-300);
+}
+
+.overlay-card h3 {
+  font-size: 1.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.overlay-card > p {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.overlay-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 1.25rem 0;
+}
+
+.overlay-stats div {
+  padding: 0.6rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(3, 12, 20, 0.6);
+}
+
+.overlay-stats dt {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.overlay-stats dd {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.overlay-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.overlay-note {
+  margin-top: 0.8rem;
+  font-size: 0.78rem;
+  color: var(--faint);
+}
+
+/* Empty state that covers the board before the first game. */
+.board-empty {
+  display: grid;
+  place-items: center;
+  gap: 0.6rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: rgba(4, 16, 27, 0.5);
+  text-align: center;
+}
+
+.board-empty svg {
+  color: var(--sonar-300);
+}
+
+.board-empty strong {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+
+.board-empty p {
+  max-width: 46ch;
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+@media (max-width: 560px) {
+  .board-frame {
+    grid-template-columns: 1.2rem minmax(0, 1fr);
+    grid-template-rows: 1.2rem minmax(0, 1fr);
+    gap: 3px;
+  }
+
+  .board-actions .status-text {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .overlay-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+}
