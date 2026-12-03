@@ -150,6 +150,7 @@ fn new_game_stores_a_valid_hidden_fleet() {
     assert_eq!(view.hits, 0);
     assert_eq!(view.max_shots, MAX_SHOTS);
     assert_eq!(view.reveal.len(), 0, "fleet must stay hidden");
+    assert_eq!(view.sunk_sizes.len(), 0, "nothing is sunk yet");
 
     let session = session_of(&env, &contract_id, &player);
     assert_eq!(session.ships.len(), 5);
@@ -281,6 +282,7 @@ fn sinking_every_ship_wins_and_reveals_the_fleet() {
     let view: GameView = client.get_game(&player).unwrap();
     assert_eq!(view.status, STATUS_WON);
     assert_eq!(view.reveal.len(), 5);
+    assert_eq!(view.sunk_sizes.len(), 5, "every ship is down");
     assert!(view.finished_at > 0);
 }
 

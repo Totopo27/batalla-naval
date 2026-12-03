@@ -159,6 +159,16 @@ pub fn view(env: &Env, session: &GameSession) -> GameView {
         Vec::new(env)
     };
 
+    let mut sunk_sizes = Vec::new(env);
+    let mut index = 0;
+    while index < session.ships.len() {
+        let ship = session.ships.get_unchecked(index);
+        if session.hits & ship == ship {
+            sunk_sizes.push_back(ship_size(ship));
+        }
+        index += 1;
+    }
+
     GameView {
         player: session.player.clone(),
         game_id: session.game_id,
@@ -172,6 +182,7 @@ pub fn view(env: &Env, session: &GameSession) -> GameView {
         status: session.status,
         started_at: session.started_at,
         finished_at: session.finished_at,
+        sunk_sizes,
         expires_at: session.expires_at,
         current_ledger: env.ledger().sequence(),
         reveal,

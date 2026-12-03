@@ -77,6 +77,9 @@ pub struct GameView {
     pub status: u32,
     pub started_at: u64,
     pub finished_at: u64,
+    /// Lengths of the ships already sunk, so the HUD survives a page reload
+    /// without leaking where the surviving ships are.
+    pub sunk_sizes: Vec<u32>,
     /// Ledger at which the session evaporates unless the player shoots again.
     pub expires_at: u32,
     /// Ledger sequence of the call, so the UI can show the remaining window.
