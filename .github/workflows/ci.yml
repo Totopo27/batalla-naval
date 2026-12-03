@@ -17,7 +17,17 @@ jobs:
           targets: wasm32v1-none
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace
-      - run: cargo build --workspace --target wasm32v1-none --release
+      # soroban-sdk refuses a plain `cargo build` for wasm and asks for the
+      # CLI, so the release artifact is verified with the same command used to
+      # deploy it.
+      - name: Install stellar-cli
+        run: |
+          curl -sSfL -o stellar-cli.tar.gz \
+            https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+          tar -xzf stellar-cli.tar.gz
+          sudo install -m 0755 stellar /usr/local/bin/stellar
+          stellar --version
+      - run: stellar contract build
       - run: cargo clippy --workspace --all-targets -- -D warnings
 
   frontend:
