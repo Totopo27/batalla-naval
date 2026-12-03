@@ -119,14 +119,10 @@ fn try_place_fleet(rng: &mut XorShift64) -> Option<[u128; SHIP_COUNT]> {
             tries += 1;
         }
 
-        match placed {
-            Some(mask) => {
-                ships[index] = mask;
-                occupied |= mask;
-                index += 1;
-            }
-            None => return None,
-        }
+        let mask = placed?;
+        ships[index] = mask;
+        occupied |= mask;
+        index += 1;
     }
 
     Some(ships)
