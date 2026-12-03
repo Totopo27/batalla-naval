@@ -25,7 +25,7 @@ Acceptance criteria:
 
 | ID | Links | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | S7 | inline | done | `d078504` repo scaffold; 21 commits on `main` |
+| T1 | S7 | inline | done | `d078504` repo scaffold; commit history well past 20 on `main` |
 | T2 | S2 | inline | done | `d1234ad` config, errors, types, storage |
 | T3 | S2 | inline | done | `3cc50bf` fleet placement + tests |
 | T4 | S2, S4 | inline | done | `b620709` `new_game` + temporary session + TTL |
@@ -81,6 +81,6 @@ Acceptance criteria:
 - **Live game (S3/S8).** Played end to end on Testnet as `rp-carol` (`GAINYKYCTCTDO5N2KSTMY5334PEGZI2AHMA2SDNRFY2UMRKKZVHN7FEE`), game 2: `new_game` → `fire` until `status=1` at shot 56. `get_game` kept `reveal: []` while playing and returned the five hull masks after the win, `sunk_sizes [5,4,3,3,2]`, `ships_left 0`. `get_stats` → `{games:1,wins:1,losses:0,best_shots:56,total_shots:56}`; `get_leaderboard` → the 56-shot entry. Evidence log: `%TEMP%\opencode\play-game.log`.
 - **Frontend (S3).** `npx tsc -b` exit 0; `npx vitest run` 41 tests pass (board, ranks, TTL formatting, session chip, shot outcome, errors); `npm run build` clean with `react` (218 kB) and `stellar` (372 kB) split into their own chunks. Headless Edge + CDP at 390 CSS px: `scrollWidth == clientWidth == 390`, no overflowing element, no console errors. Split build boots with no failed request and the hero renders.
 - **Fixes found by the visual fixture.** The telemetry chip announced "En curso" on finished games and the HUD/result card still showed a rank after a loss; `6ae318d` fixes both with the new `sessionChip` helper and its tests. `ed7a7fc` moved the hit/sunk inference into `shotOutcome` so it is covered by tests.
-- **Repo (S7).** `Totopo27/batalla-naval`, public, default branch `main`, 21 commits by the author, first commit `d078504`. `.stellar`/`.soroban` identities are gitignored and no secret is tracked.
-- **Publish (S5).** Pages enabled with `build_type=workflow`; `ci.yml` runs contract tests + clippy and the frontend tests + build; `deploy.yml` publishes `frontend/dist` with `VITE_BASE_PATH=/<repo>/`.
+- **Repo (S7).** `Totopo27/batalla-naval`, public, default branch `main`, more than 20 commits by the author, first commit `d078504`. `.stellar`/`.soroban` identities are gitignored and no secret is tracked.
+- **Publish (S5).** Pages enabled with `build_type=workflow`, serving `https://totopo27.github.io/batalla-naval/`. `ci.yml` runs the contract tests, builds the wasm with `stellar contract build` (plain `cargo build` is rejected by `soroban-sdk`), runs clippy, and runs the frontend tests + build; `deploy.yml` publishes `frontend/dist` with `VITE_BASE_PATH=/<repo>/`. Both workflows are green on the final commit. Live check with headless Edge + CDP: HTML and every asset return 200, the hero renders, and there are zero console errors and zero failed requests.
 
