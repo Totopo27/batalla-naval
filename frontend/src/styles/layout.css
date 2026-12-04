@@ -211,13 +211,23 @@
   gap: 0.55rem;
   padding: 0.55rem 0.7rem;
   border-radius: var(--radius-sm);
-  color: var(--danger-300);
+  color: var(--text-soft);
   font-size: 0.85rem;
   text-align: left;
 }
 
 .wallet-menu button:hover {
+  background: rgba(47, 222, 209, 0.1);
+  color: var(--sonar-300);
+}
+
+.wallet-menu button.wallet-disconnect {
+  color: var(--danger-300);
+}
+
+.wallet-menu button.wallet-disconnect:hover {
   background: rgba(255, 93, 108, 0.1);
+  color: var(--danger-300);
 }
 
 /* --------------------------------------------------------------------- Hero */

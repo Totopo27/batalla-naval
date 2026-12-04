@@ -1,0 +1,13 @@
+.wallet-menu[hidden] {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .wallet-menu {
+    position: fixed;
+    top: 4.5rem;
+    right: 1rem;
+    left: 1rem;
+    width: auto;
+  }
+}

@@ -7,6 +7,7 @@ import { IconWaves } from "./icons";
 
 type HeaderProps = {
   wallet: Wallet;
+  onRefresh: () => void;
 };
 
 const LINKS = [
@@ -16,7 +17,7 @@ const LINKS = [
   { href: "#como-jugar", label: "Reglas" },
 ];
 
-export function Header({ wallet }: HeaderProps) {
+export function Header({ wallet, onRefresh }: HeaderProps) {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -46,10 +47,11 @@ export function Header({ wallet }: HeaderProps) {
           </span>
           <WalletButton
             address={wallet.address}
-            installed={wallet.installed}
+            walletName={wallet.walletName}
             connecting={wallet.connecting}
             connect={wallet.connect}
             disconnect={wallet.disconnect}
+            onRefresh={onRefresh}
           />
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { IncompatibleContractError } from "./contract";
 import { contractNotice, describeError } from "./errors";
 import { WalletError } from "./wallet";
 
@@ -38,6 +39,7 @@ describe("describeError", () => {
     const notice = describeError(new WalletError("User declined transaction"));
     expect(notice.tone).toBe("warning");
     expect(notice.title).toBe("Cancelaste la firma");
+    expect(notice.detail).not.toContain("Freighter");
   });
 
   it("offers Friendbot for an unfunded account", () => {
@@ -55,5 +57,11 @@ describe("describeError", () => {
     const notice = describeError(undefined);
     expect(notice.title).toBe("Algo salió mal");
     expect(notice.detail.length).toBeGreaterThan(10);
+  });
+
+  it("explains incompatible v1 contract deployments clearly", () => {
+    const notice = describeError(new IncompatibleContractError("v1", 1));
+    expect(notice.tone).toBe("warning");
+    expect(notice.title).toContain("Contrato desactualizado");
   });
 });

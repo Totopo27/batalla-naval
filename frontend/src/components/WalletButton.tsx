@@ -1,36 +1,43 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { Wallet } from "../hooks/useWallet";
-import { FREIGHTER_URL, NETWORK_LABEL, explorerAccountUrl } from "../lib/config";
+import { NETWORK_LABEL, explorerAccountUrl, friendbotUrl } from "../lib/config";
 import { shortAddress } from "../lib/format";
 import { IconArrowUpRight, IconChevronDown, IconWallet } from "./icons";
+import "./wallet.css";
 
-type WalletButtonProps = Pick<
-  Wallet,
-  "address" | "installed" | "connecting" | "connect" | "disconnect"
->;
+export type WalletButtonProps = {
+  address: string | null;
+  walletName: string | null;
+  connecting: boolean;
+  connect: () => Promise<void>;
+  disconnect: () => Promise<void>;
+  onRefresh: () => void;
+};
 
 /**
- * Three states in one control: install the extension, connect it, or open the
- * account menu. Spectators never see a wallet popup on load.
+ * Triggers the Stellar Wallets Kit web modal when disconnected and exposes the
+ * connected account details, Testnet Friendbot link, refresh, and disconnect.
  */
 export function WalletButton({
   address,
-  installed,
+  walletName,
   connecting,
   connect,
   disconnect,
+  onRefresh,
 }: WalletButtonProps) {
-  const [open, setOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!menuOpen) return;
     const onClick = (event: MouseEvent) => {
-      if (root.current && !root.current.contains(event.target as Node)) setOpen(false);
+      if (root.current && !root.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") setMenuOpen(false);
     };
     document.addEventListener("mousedown", onClick);
     document.addEventListener("keydown", onKey);
@@ -38,32 +45,25 @@ export function WalletButton({
       document.removeEventListener("mousedown", onClick);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [menuOpen]);
 
   useEffect(() => {
-    if (!address) setOpen(false);
+    if (!address) setMenuOpen(false);
   }, [address]);
-
-  if (installed === false) {
-    return (
-      <a className="wallet-trigger" href={FREIGHTER_URL} target="_blank" rel="noreferrer">
-        <IconWallet size={16} />
-        Instalar Freighter
-      </a>
-    );
-  }
 
   if (!address) {
     return (
-      <button
-        type="button"
-        className="wallet-trigger"
-        onClick={() => void connect()}
-        disabled={connecting || installed === null}
-      >
-        <IconWallet size={16} />
-        {connecting ? "Conectando…" : installed === null ? "Detectando…" : "Conectar wallet"}
-      </button>
+      <div className="wallet" ref={root}>
+        <button
+          type="button"
+          className="wallet-trigger"
+          onClick={() => void connect()}
+          disabled={connecting}
+        >
+          <IconWallet size={16} />
+          {connecting ? "Conectando…" : "Conectar wallet"}
+        </button>
+      </div>
     );
   }
 
@@ -73,8 +73,8 @@ export function WalletButton({
         type="button"
         className="wallet-trigger"
         data-connected="true"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
+        onClick={() => setMenuOpen((value) => !value)}
+        aria-expanded={menuOpen}
         aria-haspopup="menu"
       >
         <span className="wallet-avatar" aria-hidden="true">
@@ -84,27 +84,48 @@ export function WalletButton({
         <IconChevronDown size={14} />
       </button>
 
-      {open ? (
-        <div className="wallet-menu" role="menu">
-          <dl>
-            <div>
-              <dt>Cuenta</dt>
-              <dd>{address}</dd>
-            </div>
-            <div>
-              <dt>Red</dt>
-              <dd>{NETWORK_LABEL}</dd>
-            </div>
-          </dl>
-          <a href={explorerAccountUrl(address)} target="_blank" rel="noreferrer" role="menuitem">
-            <IconArrowUpRight size={14} />
-            Ver en el explorador
-          </a>
-          <button type="button" onClick={disconnect} role="menuitem">
-            Desconectar
-          </button>
-        </div>
-      ) : null}
+      <div className="wallet-menu" role="menu" hidden={!menuOpen}>
+        <dl>
+          <div>
+            <dt>Cuenta</dt>
+            <dd>{address}</dd>
+          </div>
+          <div>
+            <dt>Wallet</dt>
+            <dd>{walletName ?? "Wallet web"}</dd>
+          </div>
+          <div>
+            <dt>Red</dt>
+            <dd>{NETWORK_LABEL}</dd>
+          </div>
+        </dl>
+        <a href={explorerAccountUrl(address)} target="_blank" rel="noreferrer" role="menuitem">
+          <IconArrowUpRight size={14} />
+          Ver en el explorador
+        </a>
+        <a href={friendbotUrl(address)} target="_blank" rel="noreferrer" role="menuitem">
+          <IconArrowUpRight size={14} />
+          Pedir XLM de prueba
+        </a>
+        <button
+          type="button"
+          onClick={() => {
+            setMenuOpen(false);
+            onRefresh();
+          }}
+          role="menuitem"
+        >
+          Actualizar partida
+        </button>
+        <button
+          type="button"
+          className="wallet-disconnect"
+          onClick={() => void disconnect()}
+          role="menuitem"
+        >
+          Desconectar
+        </button>
+      </div>
     </div>
   );
 }

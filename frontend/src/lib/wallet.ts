@@ -1,95 +1,256 @@
-import {
-  getAddress,
-  getNetwork,
-  isAllowed,
-  isConnected,
-  requestAccess,
-  signTransaction,
-} from "@stellar/freighter-api";
+import { StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
 
 import { NETWORK_PASSPHRASE } from "./config";
 
-type FreighterError = { code: number; message: string; ext?: string[] };
+/**
+ * A write capability captured at connection time. Contract calls receive this
+ * object rather than querying mutable global wallet state later.
+ */
+export interface WalletSession {
+  walletId: string;
+  walletName: string;
+  address: string;
+  signTransactionXdr(xdr: string): Promise<string>;
+}
+
+export type RememberedWallet = {
+  walletId: string;
+  walletName: string;
+  address: string;
+};
+
+export interface WalletKitAdapter {
+  authModal(): Promise<{ address: string; walletId: string; walletName: string }>;
+  setWallet(walletId: string): void | Promise<void>;
+  getAddress(options?: { skipRequestAccess?: boolean }): Promise<{ address: string }>;
+  getNetwork(): Promise<{ network: string; networkPassphrase: string }>;
+  signTransaction(
+    xdr: string,
+    options: { address: string; networkPassphrase: string },
+  ): Promise<{ signedTxXdr: string; signerAddress?: string }>;
+  disconnect(): Promise<void>;
+}
 
 /**
- * Any failure raised by the browser extension. `errors.ts` turns it into
+ * Any failure raised by the web wallet layer. `errors.ts` turns it into
  * Spanish copy the player can act on.
  */
 export class WalletError extends Error {
   readonly code: number | undefined;
-  readonly ext: string[] | undefined;
 
-  constructor(message: string, code?: number, ext?: string[]) {
+  constructor(message: string, code?: number) {
     super(message);
     this.name = "WalletError";
     this.code = code;
-    this.ext = ext;
   }
 }
 
-function assertOk(result: { error?: FreighterError }): void {
-  const error = result.error;
-  if (error) {
-    throw new WalletError(error.message, error.code, error.ext);
+type LoadedKit = typeof import("@creit.tech/stellar-wallets-kit");
+
+let kitPromise: Promise<LoadedKit> | null = null;
+
+/**
+ * Loads and initializes Stellar Wallets Kit lazily in the browser so Node SSR
+ * tests never evaluate browser-only / UMD wallet bundles at module import time.
+ */
+async function loadKit(): Promise<LoadedKit> {
+  if (!kitPromise) {
+    kitPromise = (async () => {
+      const [kit, utils] = await Promise.all([
+        import("@creit.tech/stellar-wallets-kit"),
+        import("@creit.tech/stellar-wallets-kit/modules/utils"),
+      ]);
+      const network =
+        (NETWORK_PASSPHRASE as string) === kit.Networks.PUBLIC
+          ? kit.Networks.PUBLIC
+          : kit.Networks.TESTNET;
+      kit.StellarWalletsKit.init({
+        modules: utils.defaultModules(),
+        network,
+        theme: kit.SwkAppLightTheme,
+      });
+      return kit;
+    })().catch((error) => {
+      kitPromise = null;
+      throw error;
+    });
   }
+  return kitPromise;
 }
 
-/** The extension is present and its content script answered. */
-export async function isFreighterInstalled(): Promise<boolean> {
+function defaultAdapter(): WalletKitAdapter {
+  return {
+    authModal: async () => {
+      const { StellarWalletsKit } = await loadKit();
+      const { address } = await StellarWalletsKit.authModal();
+      const selected = StellarWalletsKit.selectedModule;
+      return {
+        address,
+        walletId: selected.productId,
+        walletName: selected.productName,
+      };
+    },
+    setWallet: async (walletId) => {
+      const { StellarWalletsKit } = await loadKit();
+      StellarWalletsKit.setWallet(walletId);
+    },
+    getAddress: async (options) => {
+      const { StellarWalletsKit } = await loadKit();
+      return StellarWalletsKit.selectedModule.getAddress(options);
+    },
+    getNetwork: async () => {
+      const { StellarWalletsKit } = await loadKit();
+      return StellarWalletsKit.getNetwork();
+    },
+    signTransaction: async (xdr, options) => {
+      const { StellarWalletsKit } = await loadKit();
+      return StellarWalletsKit.signTransaction(xdr, options);
+    },
+    disconnect: async () => {
+      const { StellarWalletsKit } = await loadKit();
+      return StellarWalletsKit.disconnect();
+    },
+  };
+}
+
+export function assertPublicKey(address: string): string {
+  if (!StrKey.isValidEd25519PublicKey(address)) {
+    throw new WalletError("La wallet no devolvió una cuenta pública válida.");
+  }
+  return address;
+}
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+/**
+ * Signatures may change the envelope, but the transaction hash (and therefore
+ * the requested operation body) must remain identical.
+ */
+export function validateSignedTransaction(requestedXdr: string, signedXdr: string): void {
+  let requestedHash: Uint8Array;
+  let signedHash: Uint8Array;
   try {
-    const result = await isConnected();
-    return result.isConnected === true;
+    requestedHash = TransactionBuilder.fromXDR(requestedXdr, NETWORK_PASSPHRASE).hash();
+    signedHash = TransactionBuilder.fromXDR(signedXdr, NETWORK_PASSPHRASE).hash();
   } catch {
-    return false;
+    throw new WalletError("La wallet devolvió una transacción firmada inválida.");
+  }
+  if (!sameBytes(requestedHash, signedHash)) {
+    throw new WalletError("La wallet cambió la transacción solicitada; no se enviará.");
   }
 }
 
-/**
- * Asks the extension for the address. This is the call that opens the popup,
- * so it only runs after an explicit click.
- */
-export async function connectWallet(): Promise<string> {
-  const result = await requestAccess();
-  assertOk(result);
-  if (!result.address) {
-    throw new WalletError("Freighter no devolvió ninguna dirección.");
-  }
-  return result.address;
+function isUnsupportedNetworkQuery(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const value = error as { code?: unknown; message?: unknown };
+  if (value.code === -3) return true;
+  return typeof value.message === "string" && /does not support.*getNetwork/i.test(value.message);
 }
 
-/**
- * Silent restore for a returning player: reads the address only when this site
- * is already on the extension's allow-list, so no popup opens on page load.
- */
-export async function restoreWallet(): Promise<string | null> {
+async function assertTestnet(adapter: WalletKitAdapter): Promise<void> {
   try {
-    const allowed = await isAllowed();
-    if (allowed.error || !allowed.isAllowed) return null;
-    const result = await getAddress();
-    if (result.error || !result.address) return null;
-    return result.address;
+    const network = await adapter.getNetwork();
+    if (network.networkPassphrase && network.networkPassphrase !== NETWORK_PASSPHRASE) {
+      throw new WalletError(
+        "La wallet está en otra red. Selecciona Stellar Testnet y vuelve a intentar.",
+      );
+    }
+  } catch (error) {
+    if (error instanceof WalletError) throw error;
+    if (isUnsupportedNetworkQuery(error)) return;
+    throw error;
+  }
+}
+
+function supportsSilentAddressCheck(walletId: string): boolean {
+  return walletId === "varial" || walletId === "freighter";
+}
+
+function createSession(
+  adapter: WalletKitAdapter,
+  walletId: string,
+  walletName: string,
+  address: string,
+): WalletSession {
+  return {
+    walletId,
+    walletName,
+    address,
+    signTransactionXdr: async (xdr) => {
+      if (supportsSilentAddressCheck(walletId)) {
+        const live = await adapter.getAddress({ skipRequestAccess: true });
+        if (!live.address || live.address !== address) {
+          throw new WalletError(
+            "La cuenta activa cambió. Desconecta y vuelve a elegir la cuenta que quieres usar.",
+          );
+        }
+      }
+      await assertTestnet(adapter);
+      const result = await adapter.signTransaction(xdr, {
+        address,
+        networkPassphrase: NETWORK_PASSPHRASE,
+      });
+      if (result.signerAddress && result.signerAddress !== address) {
+        throw new WalletError(
+          "La wallet firmó con otra cuenta. Desconecta y vuelve a elegir tu cuenta.",
+        );
+      }
+      if (!result.signedTxXdr) {
+        throw new WalletError("La wallet no devolvió la transacción firmada.");
+      }
+      validateSignedTransaction(xdr, result.signedTxXdr);
+      return result.signedTxXdr;
+    },
+  };
+}
+
+/**
+ * Opens the web multi-wallet picker (`StellarWalletsKit.authModal`) and returns
+ * a bound session verified for Stellar Testnet.
+ */
+export async function connectWebWallet(
+  adapter: WalletKitAdapter = defaultAdapter(),
+): Promise<WalletSession> {
+  const selection = await adapter.authModal();
+  const address = assertPublicKey(selection.address);
+  await assertTestnet(adapter);
+  const walletName = selection.walletName?.trim() || selection.walletId;
+  return createSession(adapter, selection.walletId, walletName, address);
+}
+
+/**
+ * Restores a previously connected web wallet without triggering an interactive
+ * popup on page load.
+ */
+export async function restoreWebWallet(
+  remembered: RememberedWallet,
+  adapter: WalletKitAdapter = defaultAdapter(),
+): Promise<WalletSession | null> {
+  try {
+    const address = assertPublicKey(remembered.address);
+    await adapter.setWallet(remembered.walletId);
+    if (supportsSilentAddressCheck(remembered.walletId)) {
+      const live = await adapter.getAddress({ skipRequestAccess: true });
+      if (!live.address || live.address !== address) return null;
+    }
+    await assertTestnet(adapter);
+    const walletName = remembered.walletName?.trim() || remembered.walletId;
+    return createSession(adapter, remembered.walletId, walletName, address);
   } catch {
     return null;
   }
 }
 
-export async function walletNetwork(): Promise<{ network: string; networkPassphrase: string }> {
-  const result = await getNetwork();
-  assertOk(result);
-  return { network: result.network, networkPassphrase: result.networkPassphrase };
-}
-
-/** Signs a prepared Soroban transaction and returns the signed XDR envelope. */
-export async function signTransactionXdr(xdr: string, address: string): Promise<string> {
-  const result = await signTransaction(xdr, {
-    networkPassphrase: NETWORK_PASSPHRASE,
-    address,
-  });
-  assertOk(result);
-  if (!result.signedTxXdr) {
-    throw new WalletError("Freighter no devolvió la transacción firmada.");
+export async function disconnectWebWallet(
+  adapter: WalletKitAdapter = defaultAdapter(),
+): Promise<void> {
+  try {
+    await adapter.disconnect();
+  } catch {
+    /* Disconnecting an already inactive module leaves local state clean. */
   }
-  return result.signedTxXdr;
 }
 
 /** `GB65…N4GXX` — enough to recognise a wallet without wrapping the header. */

@@ -40,7 +40,7 @@ export function StatsPanel({ stats, address, loading, onConnect }: StatsPanelPro
           <strong>Conecta la wallet para ver tu historial</strong>
           <p>Las estadísticas viven en el contrato y sobreviven a la partida.</p>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onConnect}>
-            Conectar Freighter
+            Conectar wallet
           </button>
         </div>
       ) : (

@@ -1,0 +1,399 @@
+/* Light-palette integration bridge for wallet controls, notices, and Stellar overlays. */
+:root {
+  --ink-850: #fafbf7;
+  --line: #d5dbcf;
+  --line-strong: #b8c1b1;
+  --text: #283228;
+  --text-soft: #56614f;
+  --faint: #626c5d;
+  --sonar-300: #23667e;
+  --amber-300: #a64016;
+  --danger-300: #9c431e;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.wallet {
+  position: relative;
+}
+
+.wallet-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: #fafbf7;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.wallet-trigger:hover:not(:disabled) {
+  border-color: var(--text);
+  background: #ffffff;
+}
+
+.wallet-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.wallet-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #dce7d7;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.wallet-chooser,
+.wallet-menu {
+  box-shadow: 0 14px 36px #28322824;
+}
+
+.wallet-menu {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  width: min(320px, calc(100vw - 2rem));
+  padding: 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: #fafbf7;
+  z-index: 51;
+}
+
+.wallet-menu dl {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 0.4rem;
+  padding: 0.35rem 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.wallet-menu dt {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.wallet-menu dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.wallet-menu a,
+.wallet-menu button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.55rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 0.85rem;
+  text-align: left;
+  text-decoration: none;
+}
+
+.wallet-menu a:hover,
+.wallet-menu button:hover {
+  background: rgba(35, 102, 126, 0.08);
+  color: var(--sonar-300);
+}
+
+.wallet-menu button.wallet-disconnect {
+  color: var(--danger-300);
+}
+
+.wallet-menu button.wallet-disconnect:hover {
+  background: rgba(156, 67, 30, 0.08);
+  color: var(--danger-300);
+}
+
+.wallet-close {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+}
+
+.wallet-close:hover {
+  background: rgba(40, 50, 40, 0.06);
+  color: var(--text);
+}
+
+.wallet-option {
+  background: #ffffff;
+}
+
+.wallet-option:hover:not(:disabled) {
+  background: rgba(35, 102, 126, 0.08);
+}
+
+.wallet-setup-link {
+  color: var(--sonar-300);
+  text-decoration: none;
+}
+
+.wallet-setup-link:hover {
+  text-decoration: underline;
+}
+
+.wallet-pending button,
+.wallet-cancel {
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+}
+
+.wallet-qr {
+  border: 1px solid var(--line);
+}
+
+.stage-card {
+  position: absolute;
+  z-index: 2;
+  inset: 14% max(12px, 14%) auto;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px 20px;
+  background: #fafbf7;
+  color: var(--text);
+  border: 1px solid #cdd3c6;
+  border-radius: 6px;
+  box-shadow: 0 16px 36px #28322826;
+  text-align: center;
+}
+
+.stage-card[data-tone="warning"] {
+  border-color: #d7b19b;
+}
+
+.stage-card h2 {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.1;
+}
+
+.stage-card p {
+  margin: 0;
+  max-width: 38ch;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-soft);
+}
+
+.stage-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.stage-btn-primary,
+.stage-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 4px;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.stage-btn-primary {
+  border: 1px solid #283228;
+  background: #283228;
+  color: #fafbf7;
+}
+
+.stage-btn-primary:hover:not(:disabled) {
+  background: #43573b;
+}
+
+.stage-btn-primary:disabled {
+  background: #d6dbd0;
+  border-color: #d6dbd0;
+  color: #5d6856;
+  cursor: not-allowed;
+}
+
+.stage-btn-secondary {
+  border: 1px solid #cdd3c6;
+  background: transparent;
+  color: #283228;
+}
+
+.stage-btn-secondary:hover {
+  border-color: #283228;
+  background: #eff0ec;
+}
+
+.inspect-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(250, 251, 247, 0.94);
+  border: 1px solid #cdd3c6;
+  border-radius: 6px;
+  box-shadow: 0 10px 24px #2832281f;
+}
+
+.inspect-bar button {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+.notice-stack {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.notice {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #cdd3c6;
+  border-left: 3px solid var(--sonar-300);
+  border-radius: 4px;
+  background: #fafbf7;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.notice[data-tone="warning"] {
+  border-left-color: var(--amber-300);
+}
+
+.notice[data-tone="error"] {
+  border-left-color: var(--danger-300);
+}
+
+.notice-body {
+  display: grid;
+  gap: 4px;
+}
+
+.notice-body strong {
+  font-size: 13px;
+}
+
+.notice-body p {
+  margin: 0;
+  color: var(--text-soft);
+  line-height: 1.4;
+}
+
+.notice-body .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: max-content;
+  margin-top: 4px;
+  padding: 5px 10px;
+  border: 1px solid #cdd3c6;
+  border-radius: 4px;
+  color: var(--sonar-300);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.notice-body .btn:hover {
+  border-color: var(--sonar-300);
+  background: rgba(35, 102, 126, 0.06);
+}
+
+.notice > button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+}
+
+.notice > button:hover {
+  background: rgba(40, 50, 40, 0.08);
+  color: var(--text);
+}
+
+.restart-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid #d7b19b;
+  border-radius: 4px;
+  background: #fafbf7;
+  font-size: 13px;
+}
+
+.restart-confirm p {
+  margin: 0;
+  color: var(--text);
+}
+
+.restart-confirm-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.restart-confirm .stage-btn-primary,
+.restart-confirm .stage-btn-secondary {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .wallet-trigger {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .stage-card {
+    inset: 8% 12px auto;
+    padding: 18px 14px;
+  }
+
+  .inspect-bar {
+    width: calc(100% - 20px);
+  }
+}

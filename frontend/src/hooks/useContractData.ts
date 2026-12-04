@@ -1,28 +1,59 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Config, LeaderboardEntry } from "batalla-naval-client";
 
-import { readConfig, readLeaderboard } from "../lib/contract";
+import {
+  IncompatibleContractError,
+  checkContractCompatibility,
+  readLeaderboard,
+} from "../lib/contract";
 import type { Notice } from "../lib/errors";
 import { describeError } from "../lib/errors";
 
-export function useConfig(): { config: Config | null; loading: boolean } {
-  const [config, setConfig] = useState<Config | null>(null);
+export type ContractCompatibility = {
+  config: Config | null;
+  compatible: boolean | null;
+  notice: Notice | null;
+  loading: boolean;
+  refresh: () => Promise<void>;
+  dismiss: () => void;
+};
 
-  useEffect(() => {
-    let cancelled = false;
-    void readConfig()
-      .then((next) => {
-        if (!cancelled) setConfig(next);
-      })
-      .catch(() => {
-        /* The defaults in `lib/config` keep the UI usable without this call. */
-      });
-    return () => {
-      cancelled = true;
-    };
+export function useConfig(): ContractCompatibility {
+  const [config, setConfig] = useState<Config | null>(null);
+  const [compatible, setCompatible] = useState<boolean | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [loading, setLoading] = useState(true);
+  const generationRef = useRef(0);
+
+  const refresh = useCallback(async () => {
+    const gen = ++generationRef.current;
+    setLoading(true);
+    try {
+      const next = await checkContractCompatibility();
+      if (generationRef.current !== gen) return;
+      setConfig(next);
+      setCompatible(true);
+      setNotice(null);
+    } catch (error) {
+      if (generationRef.current !== gen) return;
+      setConfig(null);
+      setCompatible(error instanceof IncompatibleContractError ? false : null);
+      setNotice(describeError(error));
+    } finally {
+      if (generationRef.current === gen) setLoading(false);
+    }
   }, []);
 
-  return { config, loading: config === null };
+  useEffect(() => {
+    void refresh();
+    return () => {
+      generationRef.current += 1;
+    };
+  }, [refresh]);
+
+  const dismiss = useCallback(() => setNotice(null), []);
+
+  return { config, compatible, notice, loading, refresh, dismiss };
 }
 
 export type Leaderboard = {

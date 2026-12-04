@@ -1,11 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { GameView, PlayerStats } from "batalla-naval-client";
+import type { GameView } from "batalla-naval-client";
 
-import { STATUS_PLAYING, bitFor, cellLabel, shotOutcome } from "../lib/battleship";
+import {
+  OUTCOME_HIT,
+  OUTCOME_SUNK,
+  STATUS_LOST,
+  STATUS_PLAYING,
+  STATUS_WON,
+  applyConfirmedShot,
+  bitFor,
+  reconcileWrecks,
+  type BoardWreck,
+} from "../lib/battleship";
 import type { TxPhase } from "../lib/contract";
-import { fireAt, latestLedger, readGame, readStats, startGame } from "../lib/contract";
+import {
+  ContractRejection,
+  IncompatibleContractError,
+  fireAt,
+  readGame,
+  startGame,
+} from "../lib/contract";
 import type { Notice } from "../lib/errors";
 import { describeError } from "../lib/errors";
+import { WalletError, type WalletSession } from "../lib/wallet";
 
 export type ShotOutcome = "miss" | "hit" | "sunk";
 
@@ -17,19 +34,22 @@ export type LogEntry = {
   outcome: ShotOutcome;
 };
 
-export type GamePhase = "idle" | "starting" | "shooting";
+export type ConfirmedShot = {
+  id: number;
+  cell: number;
+  outcome: ShotOutcome;
+};
 
-type Options = { onFinished?: () => void };
+export type GamePhase = "idle" | "starting" | "shooting";
 
 export type Game = {
   view: GameView | null;
-  stats: PlayerStats | null;
-  ledger: number;
-  log: LogEntry[];
+  wrecks: BoardWreck[];
   phase: GamePhase;
   txPhase: TxPhase | null;
   pendingCell: number | null;
-  lastCell: number | null;
+  lastShot: ConfirmedShot | null;
+  liveFinished: boolean;
   notice: Notice | null;
   loading: boolean;
   refresh: () => Promise<void>;
@@ -40,198 +60,233 @@ export type Game = {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
-function logKey(address: string, gameId: number): string {
-  return `batalla-naval:log:${address}:${gameId}`;
-}
-
-function loadLog(address: string, gameId: number): LogEntry[] {
-  try {
-    const raw = window.localStorage.getItem(logKey(address, gameId));
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as LogEntry[]) : [];
-  } catch {
-    return [];
+/**
+ * On shot #60 loss, a freshly closed ledger may take one moment to serve the
+ * revealed `reveal` fleet masks. Bound retries to keep the UI responsive.
+ */
+async function readTerminalGame(address: string, gameId: number): Promise<GameView | null> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const view = await readGame(address).catch(() => null);
+    if (view && view.game_id === gameId && view.status !== STATUS_PLAYING) return view;
+    await sleep(500);
   }
-}
-
-function saveLog(address: string, gameId: number, entries: LogEntry[]): void {
-  try {
-    window.localStorage.setItem(logKey(address, gameId), JSON.stringify(entries));
-  } catch {
-    /* The log is a convenience; the board always mirrors on-chain state. */
-  }
+  return readGame(address).catch(() => null);
 }
 
 /**
- * Reads the session again until the shot lands. The RPC that accepted the
- * transaction is the same one serving this call, but a freshly closed ledger
- * takes a moment to show up.
+ * Owns the on-chain game view, mask-identity wrecks, confirmed shot audio
+ * signals, and wallet-session guards against stale or duplicate writes.
  */
-async function waitForShot(address: string, expectedShots: number): Promise<GameView | null> {
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const view = await readGame(address);
-    if (view && view.shots_used >= expectedShots) return view;
-    await sleep(600);
-  }
-  return readGame(address);
-}
-
-/**
- * Owns the whole session: the on-chain view, the local shot log, the wallet
- * handoff and the ledger window the TTL is measured against.
- */
-export function useGame(address: string | null, options: Options = {}): Game {
+export function useGame(session: WalletSession | null): Game {
+  const address = session?.address ?? null;
   const [view, setView] = useState<GameView | null>(null);
-  const [stats, setStats] = useState<PlayerStats | null>(null);
-  const [ledger, setLedger] = useState(0);
-  const [log, setLog] = useState<LogEntry[]>([]);
+  const [wrecks, setWrecks] = useState<BoardWreck[]>([]);
   const [phase, setPhase] = useState<GamePhase>("idle");
   const [txPhase, setTxPhase] = useState<TxPhase | null>(null);
   const [pendingCell, setPendingCell] = useState<number | null>(null);
-  const [lastCell, setLastCell] = useState<number | null>(null);
+  const [lastShot, setLastShot] = useState<ConfirmedShot | null>(null);
+  const [liveFinished, setLiveFinished] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const { onFinished } = options;
-  const finishedRef = useRef<string | null>(null);
+  const viewRef = useRef<GameView | null>(null);
+  const wrecksRef = useRef<BoardWreck[]>([]);
+  const generationRef = useRef(0);
+  const shotCounterRef = useRef(0);
 
-  const refreshStats = useCallback(async (owner: string) => {
-    try {
-      setStats(await readStats(owner));
-    } catch {
-      /* Stats are decoration; the session above is the source of truth. */
-    }
+  const applyView = useCallback((next: GameView | null, nextWrecks: BoardWreck[]) => {
+    viewRef.current = next;
+    wrecksRef.current = nextWrecks;
+    setView(next);
+    setWrecks(nextWrecks);
   }, []);
 
   const refresh = useCallback(async () => {
+    const gen = generationRef.current;
     if (!address) {
-      setView(null);
-      setStats(null);
+      applyView(null, []);
+      setLastShot(null);
+      setLiveFinished(false);
       setLoading(false);
       return;
     }
     try {
-      const [next, latest] = await Promise.all([readGame(address), latestLedger().catch(() => 0)]);
-      setView(next);
-      if (latest) setLedger(latest);
-      await refreshStats(address);
+      const next = await readGame(address);
+      if (generationRef.current !== gen) return;
+      const nextWrecks = reconcileWrecks([], next?.sunk_ships ?? [], null);
+      applyView(next, nextWrecks);
+      setLastShot(null);
+      setLiveFinished(false);
       setNotice(null);
     } catch (error) {
-      setNotice(describeError(error, address));
+      if (generationRef.current === gen) setNotice(describeError(error, address));
     } finally {
-      setLoading(false);
+      if (generationRef.current === gen) setLoading(false);
     }
-  }, [address, refreshStats]);
+  }, [address, applyView]);
 
   useEffect(() => {
+    generationRef.current += 1;
+    setPhase("idle");
+    setTxPhase(null);
+    setPendingCell(null);
+    setLastShot(null);
+    setLiveFinished(false);
+    setNotice(null);
     setLoading(true);
-    setLastCell(null);
     void refresh();
-  }, [refresh]);
-
-  useEffect(() => {
-    if (!address || !view) {
-      setLog([]);
-      return;
-    }
-    setLog(loadLog(address, view.game_id));
-  }, [address, view?.game_id]);
-
-  const announceFinished = useCallback(
-    (next: GameView) => {
-      const key = `${next.game_id}:${next.status}`;
-      if (next.status === STATUS_PLAYING || finishedRef.current === key) return;
-      finishedRef.current = key;
-      onFinished?.();
-      void refreshStats(next.player);
-    },
-    [onFinished, refreshStats],
-  );
+    return () => {
+      generationRef.current += 1;
+    };
+  }, [refresh, session]);
 
   const start = useCallback(async () => {
-    if (!address) return;
+    if (!session || phase !== "idle") return;
+    const gen = generationRef.current;
+    const owner = session.address;
     setNotice(null);
     setPhase("starting");
     setTxPhase(null);
     try {
-      await startGame(address, { onPhase: setTxPhase });
-      const next = await readGame(address);
-      setView(next);
-      setLastCell(null);
-      if (next) {
-        setLog([]);
-        saveLog(address, next.game_id, []);
-      }
-      await refreshStats(address);
-      const latest = await latestLedger().catch(() => 0);
-      if (latest) setLedger(latest);
+      const next = await startGame(session, {
+        onPhase: (nextPhase) => {
+          if (generationRef.current === gen) setTxPhase(nextPhase);
+        },
+      });
+      if (generationRef.current !== gen) return;
+      applyView(next, []);
+      setLastShot(null);
+      setLiveFinished(false);
     } catch (error) {
-      setNotice(describeError(error, address));
+      if (generationRef.current === gen) setNotice(describeError(error, owner));
     } finally {
-      setPhase("idle");
-      setTxPhase(null);
+      if (generationRef.current === gen) {
+        setPhase("idle");
+        setTxPhase(null);
+      }
     }
-  }, [address, refreshStats]);
+  }, [applyView, phase, session]);
 
   const shoot = useCallback(
     async (cell: number) => {
-      if (!address || phase !== "idle") return;
-      const previous = view;
-      if (previous && (previous.status !== STATUS_PLAYING || (previous.shots & bitFor(cell)) !== 0n)) {
+      if (!session || phase !== "idle") return;
+      const previous = viewRef.current;
+      if (!previous || previous.status !== STATUS_PLAYING || (previous.shots & bitFor(cell)) !== 0n) {
         return;
       }
 
+      const gen = generationRef.current;
+      const owner = session.address;
       setNotice(null);
       setPhase("shooting");
       setTxPhase(null);
       setPendingCell(cell);
 
       try {
-        await fireAt(address, cell, { onPhase: setTxPhase });
-        const next = await waitForShot(address, (previous?.shots_used ?? 0) + 1);
-        if (next) {
-          setView(next);
-          if (previous && next.shots_used > previous.shots_used) {
-            const entry: LogEntry = {
-              id: `${next.game_id}-${next.shots_used}`,
-              shot: next.shots_used,
-              cell,
-              label: cellLabel(cell),
-              outcome: shotOutcome(previous, next, cell),
-            };
-            const merged = [...log, entry];
-            setLog(merged);
-            saveLog(address, next.game_id, merged);
-            setLastCell(cell);
-          }
-          announceFinished(next);
+        const result = await fireAt(session, cell, {
+          onPhase: (nextPhase) => {
+            if (generationRef.current === gen) setTxPhase(nextPhase);
+          },
+        });
+        if (generationRef.current !== gen) return;
+
+        const confirmedSink =
+          result.sunk_ship !== 0n ? { mask: result.sunk_ship, impact: cell } : null;
+
+        if (result.status === STATUS_WON) {
+          const immediateView = applyConfirmedShot(previous, result);
+          const nextWrecks = reconcileWrecks(
+            wrecksRef.current,
+            immediateView.sunk_ships,
+            confirmedSink,
+          );
+          applyView(immediateView, nextWrecks);
+          setLastShot({ id: ++shotCounterRef.current, cell, outcome: "sunk" });
+          setLiveFinished(true);
+          void readGame(owner)
+            .then((revealed) => {
+              if (
+                generationRef.current === gen &&
+                revealed &&
+                revealed.game_id === immediateView.game_id &&
+                revealed.status === STATUS_WON
+              ) {
+                viewRef.current = revealed;
+                setView(revealed);
+              }
+            })
+            .catch(() => undefined);
+        } else if (result.status === STATUS_LOST) {
+          const terminalView = await readTerminalGame(owner, previous.game_id);
+          if (generationRef.current !== gen) return;
+          const nextView =
+            terminalView && terminalView.game_id === previous.game_id
+              ? terminalView
+              : applyConfirmedShot(previous, result);
+          const nextWrecks = reconcileWrecks(
+            wrecksRef.current,
+            nextView.sunk_ships,
+            confirmedSink,
+          );
+          const hit = confirmedSink !== null || (nextView.hits & bitFor(cell)) !== 0n;
+          const outcome: ShotOutcome = confirmedSink ? "sunk" : hit ? "hit" : "miss";
+          applyView(nextView, nextWrecks);
+          setLastShot({ id: ++shotCounterRef.current, cell, outcome });
+          setLiveFinished(true);
+        } else {
+          const nextView = applyConfirmedShot(previous, result);
+          const nextWrecks = reconcileWrecks(
+            wrecksRef.current,
+            nextView.sunk_ships,
+            confirmedSink,
+          );
+          const outcome: ShotOutcome =
+            confirmedSink || result.outcome === OUTCOME_SUNK
+              ? "sunk"
+              : result.outcome === OUTCOME_HIT
+                ? "hit"
+                : "miss";
+          applyView(nextView, nextWrecks);
+          setLastShot({ id: ++shotCounterRef.current, cell, outcome });
         }
-        const latest = await latestLedger().catch(() => 0);
-        if (latest) setLedger(latest);
       } catch (error) {
-        setNotice(describeError(error, address));
-        void refresh();
+        if (generationRef.current !== gen) return;
+        setNotice(describeError(error, owner));
+        if (
+          !(error instanceof WalletError) &&
+          !(error instanceof ContractRejection) &&
+          !(error instanceof IncompatibleContractError)
+        ) {
+          void readGame(owner)
+            .then((synced) => {
+              if (generationRef.current === gen && synced) {
+                const nextWrecks = reconcileWrecks(wrecksRef.current, synced.sunk_ships, null);
+                applyView(synced, nextWrecks);
+              }
+            })
+            .catch(() => undefined);
+        }
       } finally {
-        setPendingCell(null);
-        setPhase("idle");
-        setTxPhase(null);
+        if (generationRef.current === gen) {
+          setPendingCell(null);
+          setPhase("idle");
+          setTxPhase(null);
+        }
       }
     },
-    [address, announceFinished, log, phase, refresh, view],
+    [applyView, phase, session],
   );
 
   const dismiss = useCallback(() => setNotice(null), []);
 
   return {
     view,
-    stats,
-    ledger,
-    log,
+    wrecks,
     phase,
     txPhase,
     pendingCell,
-    lastCell,
+    lastShot,
+    liveFinished,
     notice,
     loading,
     refresh,

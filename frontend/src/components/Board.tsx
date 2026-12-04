@@ -55,12 +55,12 @@ const MARK_LABELS: Record<CellMark, string> = {
 
 function statusCopy(phase: GamePhase, txPhase: TxPhase | null, left: number, finished: boolean): string {
   if (phase === "starting") {
-    if (txPhase === "signing") return "Confirma en Freighter la partida nueva…";
+    if (txPhase === "signing") return "Confirma en tu wallet la partida nueva…";
     if (txPhase === "pending") return "Colocando la flota en Testnet…";
     return "Preparando la partida…";
   }
   if (phase === "shooting") {
-    if (txPhase === "signing") return "Confirma el disparo en Freighter…";
+    if (txPhase === "signing") return "Confirma el disparo en tu wallet…";
     if (txPhase === "pending") return "Esperando que el ledger cierre el disparo…";
     return "Enviando el disparo…";
   }
@@ -157,13 +157,13 @@ export function Board({
           <IconAnchor size={30} />
           <strong>Conecta tu wallet para tomar el mando</strong>
           <p>
-            Freighter firma cada disparo. Sin wallet puedes mirar el ranking, el TTL y las
+            Tu wallet firma cada disparo. Sin wallet puedes mirar el ranking, el TTL y las
             reglas: nada de eso necesita una cuenta.
           </p>
           <div className="hero-actions">
             <button type="button" className="btn btn-primary" onClick={onConnect} disabled={connecting}>
               <IconWallet size={16} />
-              {connecting ? "Conectando…" : "Conectar Freighter"}
+              {connecting ? "Conectando…" : "Conectar wallet"}
             </button>
             <a className="btn btn-ghost" href="#como-jugar">
               Ver reglas
@@ -287,7 +287,7 @@ export function Board({
           {confirmingNewGame ? (
             <div className="confirm-row" role="alert">
               <IconAlert size={16} />
-              <p>Abandonar esta partida reinicia el tablero y pierdes los disparos en curso.</p>
+              <p>Abandonar esta partida reinicia el tablero y cuenta como derrota si ya disparaste.</p>
               <button type="button" className="btn btn-danger btn-sm" onClick={onConfirmNewGame}>
                 Reiniciar
               </button>

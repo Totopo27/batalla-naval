@@ -1,4 +1,5 @@
 import { FREIGHTER_URL, friendbotUrl } from "./config";
+import { IncompatibleContractError } from "./contract";
 
 export type NoticeTone = "error" | "warning" | "info";
 
@@ -56,8 +57,8 @@ const RULES: ContractRule[] = [
   },
 ];
 
-const DECLINED_PATTERN = /declin|denied|rejected|cancel|refus|not signed/i;
-const MISSING_EXTENSION_PATTERN = /not connected|not allowed|freighter.*(missing|not found)|extension/i;
+const DECLINED_PATTERN = /declin|denied|rejected|cancel|refus|not signed|closed the modal/i;
+const MISSING_EXTENSION_PATTERN = /not connected|not allowed|freighter.*(missing|not found)|extension|not installed/i;
 const NOT_FUNDED_PATTERN = /account not found|not funded|insufficient balance|insufficient_fee|op_no_account|underfunded/i;
 const NETWORK_ERROR_PATTERN = /failed to fetch|networkerror|timeout|timed out|econnreset|429|503/i;
 const SIMULATION_PATTERN = /simulation|host invocation failed|restore/i;
@@ -74,13 +75,32 @@ export function contractNotice(raw: string): Notice | null {
 
 /** Everything the UI shows after a failed action funnels through here. */
 export function describeError(error: unknown, address?: string): Notice {
-  const raw = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  if (error instanceof IncompatibleContractError) {
+    return {
+      tone: "warning",
+      title: "Contrato desactualizado en Testnet",
+      detail:
+        "La instancia desplegada corresponde a una versión anterior (v1) y no incluye los datos de barcos hundidos de la v2. Despliega el contrato v2 antes de firmar partidas.",
+    };
+  }
+
+  const raw =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : error &&
+            typeof error === "object" &&
+            "message" in error &&
+            typeof error.message === "string"
+          ? error.message
+          : "";
 
   if (raw && DECLINED_PATTERN.test(raw)) {
     return {
       tone: "warning",
       title: "Cancelaste la firma",
-      detail: "Freighter no firmó la transacción, así que no se envió nada a la red.",
+      detail: "La wallet no firmó la transacción, así que no se envió nada a la red.",
     };
   }
 
@@ -92,9 +112,9 @@ export function describeError(error: unknown, address?: string): Notice {
   if (raw && MISSING_EXTENSION_PATTERN.test(raw)) {
     return {
       tone: "error",
-      title: "Freighter no está disponible",
+      title: "No se encontró la wallet seleccionada",
       detail:
-        "Instala la extensión, desbloquéala y permite este sitio. Mientras tanto puedes mirar el ranking y las reglas.",
+        "Instala o desbloquea una wallet web compatible con Stellar (por ejemplo Freighter, Albedo, xBull o Lobstr) y vuelve a intentar.",
       action: { label: "Instalar Freighter", href: FREIGHTER_URL },
     };
   }
