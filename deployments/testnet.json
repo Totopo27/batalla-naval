@@ -1,13 +1,13 @@
-{
-  "network": "testnet",
-  "networkPassphrase": "Test SDF Network ; September 2015",
-  "rpcUrl": "https://soroban-testnet.stellar.org",
-  "contractId": "CAAW5PAQTRVRL6F4NSXW4MQE4JH7PD5EELLPZ2OL4DGPVEZQNP7RLM5L",
-  "alias": "batalla-naval",
-  "wasm": "target/wasm32v1-none/release/batalla_naval.wasm",
-  "wasmHash": "5cdcdfe34dac1dfb1505ce1313d010196fb7b5e3acef6c7a1561c25aa889abd5",
-  "wasmBytes": 15175,
-  "deployer": "GB65EQY4QP2NCINYFMWGLHRIEOYJGUNXW7TSSSHM55IUJFR2JDLN4GXX",
-  "deployedAt": "2026-12-03",
-  "deployLedger": 6058214
+﻿{
+    "network":  "testnet",
+    "networkPassphrase":  "Test SDF Network ; September 2015",
+    "rpcUrl":  "https://soroban-testnet.stellar.org",
+    "contractId":  "CCKSD6AFOSWKYNVXNZYQLQFTW5S7KR2IXEVBPWISHDFYUFOB22SJKO6L",
+    "alias":  "batalla-naval",
+    "wasm":  "target/wasm32v1-none/release/batalla_naval.wasm",
+    "wasmHash":  "9b91f0ee24dd73c8abf190140098977748780f1aca1754d0d0ff8d6f52067e39",
+    "wasmBytes":  15897,
+    "deployer":  "GB65EQY4QP2NCINYFMWGLHRIEOYJGUNXW7TSSSHM55IUJFR2JDLN4GXX",
+    "deployedAt":  "2026-12-04",
+    "deployLedger":  6066595
 }

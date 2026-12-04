@@ -31,20 +31,13 @@ if (typeof window !== "undefined") {
 }
 
 
-
-
-
-/**
- * Existing public Testnet metadata retained for frontend configuration.
- * That deployment predates this generated API and must pass a compatibility
- * check before these bindings are used to sign transactions.
- */
 export const networks = {
   testnet: {
     networkPassphrase: "Test SDF Network ; September 2015",
-    contractId: "CAAW5PAQTRVRL6F4NSXW4MQE4JH7PD5EELLPZ2OL4DGPVEZQNP7RLM5L",
+    contractId: "CCKSD6AFOSWKYNVXNZYQLQFTW5S7KR2IXEVBPWISHDFYUFOB22SJKO6L",
   }
 } as const
+
 
 /**
  * Contract-wide settings kept in `instance` storage.
