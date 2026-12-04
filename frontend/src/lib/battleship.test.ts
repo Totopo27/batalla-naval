@@ -4,15 +4,22 @@ import {
   BOARD_SIZE,
   FLEET_CELLS,
   FLEET_SIZES,
+  OUTCOME_HIT,
+  OUTCOME_MISS,
+  OUTCOME_SUNK,
+  OUTCOME_WON,
   STATUS_LOST,
   STATUS_PLAYING,
   STATUS_WON,
+  applyConfirmedShot,
   bitFor,
   buildBoard,
   cellLabel,
+  cellsOfMask,
   countCells,
   ledgersLeft,
   rankFor,
+  reconcileWrecks,
   sessionChip,
   shotOutcome,
   shotPressure,
@@ -51,6 +58,25 @@ describe("buildBoard", () => {
     expect(squares[11]).toMatchObject({ label: "B2", mark: "miss" });
     expect(squares[1]).toMatchObject({ label: "B1", mark: "empty" });
     expect(squares).toHaveLength(100);
+  });
+
+  it("marks only contract-reported completed hulls while play continues", () => {
+    const completed = maskOf(0, 1);
+    const squares = buildBoard({
+      shots: completed | maskOf(5, 9),
+      hits: completed | maskOf(5),
+      status: STATUS_PLAYING,
+      reveal: [],
+      sunk_ships: [completed],
+    });
+
+    expect(squares[0]!.mark).toBe("sunk");
+    expect(squares[1]!.mark).toBe("sunk");
+    expect(squares[5]!.mark).toBe("hit");
+    expect(squares[6]!.mark).toBe("empty");
+    expect(squares[7]!.mark).toBe("empty");
+    expect(squares[9]!.mark).toBe("miss");
+    expect(squares.filter(({ mark }) => mark === "sunk")).toHaveLength(2);
   });
 
   it("paints the whole sunk fleet after a win", () => {
@@ -187,5 +213,143 @@ describe("shotOutcome", () => {
   it("compares the fleet against the previous view, not the fleet size itself", () => {
     const almost = { hits: maskOf(0, 1), ships_left: 1 };
     expect(shotOutcome(almost, { hits: maskOf(0, 1, 2), ships_left: 0 }, 2)).toBe("sunk");
+  });
+});
+
+describe("contract shot and wreck reconciliation", () => {
+  const baseView = () => ({
+    player: "GB65EQY4QP2NCINYFMWGLHRIEOYJGUNXW7TSSSHM55IUJFR2JDLN4GXX",
+    game_id: 7,
+    board_size: 10,
+    shots: 0n,
+    hits: 0n,
+    ships_left: 5,
+    fleet_cells: 17,
+    shots_used: 0,
+    max_shots: 60,
+    status: STATUS_PLAYING,
+    started_at: 1_700_000_000n,
+    finished_at: 0n,
+    sunk_sizes: [] as number[],
+    sunk_ships: [] as bigint[],
+    expires_at: 120_960,
+    current_ledger: 1,
+    reveal: [] as bigint[],
+  });
+
+  it("extracts sorted cell indices from a ship mask", () => {
+    expect(cellsOfMask(maskOf(15, 12, 14, 13))).toEqual([12, 13, 14, 15]);
+  });
+
+  it("applies confirmed miss, hit, sunk and final won results without polling", () => {
+    const patrol = maskOf(86, 87);
+    const missView = applyConfirmedShot(baseView(), {
+      cell: 10,
+      outcome: OUTCOME_MISS,
+      sunk_size: 0,
+      sunk_ship: 0n,
+      shots_used: 1,
+      shots_left: 59,
+      ships_left: 5,
+      status: STATUS_PLAYING,
+    });
+    expect(missView.shots).toBe(maskOf(10));
+    expect(missView.hits).toBe(0n);
+    expect(missView.shots_used).toBe(1);
+
+    const hitView = applyConfirmedShot(missView, {
+      cell: 86,
+      outcome: OUTCOME_HIT,
+      sunk_size: 0,
+      sunk_ship: 0n,
+      shots_used: 2,
+      shots_left: 58,
+      ships_left: 5,
+      status: STATUS_PLAYING,
+    });
+    expect(hitView.hits).toBe(maskOf(86));
+    expect(hitView.sunk_ships).toEqual([]);
+
+    const sunkView = applyConfirmedShot(hitView, {
+      cell: 87,
+      outcome: OUTCOME_SUNK,
+      sunk_size: 2,
+      sunk_ship: patrol,
+      shots_used: 3,
+      shots_left: 57,
+      ships_left: 4,
+      status: STATUS_PLAYING,
+    });
+    expect(sunkView.sunk_ships).toEqual([patrol]);
+    expect(sunkView.sunk_sizes).toEqual([2]);
+
+    const carrier = maskOf(0, 1, 2, 3, 4);
+    const wonView = applyConfirmedShot(sunkView, {
+      cell: 4,
+      outcome: OUTCOME_WON,
+      sunk_size: 5,
+      sunk_ship: carrier,
+      shots_used: 17,
+      shots_left: 43,
+      ships_left: 0,
+      status: STATUS_WON,
+    });
+    expect(wonView.status).toBe(STATUS_WON);
+    expect(wonView.sunk_ships).toEqual([patrol, carrier]);
+    expect(wonView.sunk_sizes).toEqual([2, 5]);
+  });
+
+  it("identifies newly sunk hulls by mask identity rather than fleet-list order", () => {
+    const patrol = maskOf(86, 87);
+    const carrier = maskOf(0, 1, 2, 3, 4);
+
+    // Initial load / reload never animates old hulls.
+    const initial = reconcileWrecks([], [patrol]);
+    expect(initial).toEqual([{ cells: [86, 87], impact: 86, animate: false }]);
+
+    // Contract returns fleet order [carrier, patrol]: carrier appears BEFORE patrol.
+    const updated = reconcileWrecks(initial, [carrier, patrol], { mask: carrier, impact: 3 });
+    expect(updated).toEqual([
+      { cells: [0, 1, 2, 3, 4], impact: 3, animate: true },
+      { cells: [86, 87], impact: 86, animate: false },
+    ]);
+
+    // Subsequent updates clear the transient animate flag and empty masks clear all wrecks.
+    const settled = reconcileWrecks(updated, [carrier, patrol]);
+    expect(settled.every((wreck) => wreck.animate === false)).toBe(true);
+    expect(reconcileWrecks(settled, [])).toEqual([]);
+  });
+
+  it("preserves completed sunk hulls when terminal view has not yet populated reveal", () => {
+    const ship1 = maskOf(0, 1);
+    const ship2 = maskOf(10, 11, 12);
+    const wonView = applyConfirmedShot(
+      {
+        ...baseView(),
+        shots: ship1 | maskOf(10, 11),
+        hits: ship1 | maskOf(10, 11),
+        ships_left: 1,
+        shots_used: 4,
+        sunk_sizes: [2],
+        sunk_ships: [ship1],
+      },
+      {
+        cell: 12,
+        outcome: OUTCOME_WON,
+        sunk_size: 3,
+        sunk_ship: ship2,
+        shots_used: 5,
+        shots_left: 55,
+        ships_left: 0,
+        status: STATUS_WON,
+      },
+    );
+
+    const squares = buildBoard(wonView);
+    expect([squares[0]!.mark, squares[1]!.mark, squares[12]!.mark]).toEqual([
+      "sunk",
+      "sunk",
+      "sunk",
+    ]);
   });
 });

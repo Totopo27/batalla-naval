@@ -19,7 +19,7 @@ pub const LOOKUP_TTL_EXTEND_TO: u32 = 180 * DAY_LEDGERS;
 pub const MAX_SHOTS: u32 = 60;
 pub const FLEET_SIZES: [u32; 5] = [5, 4, 3, 3, 2];
 pub const FLEET_CELLS: u32 = 17;
-pub const CONTRACT_VERSION: u32 = 1;
+pub const CONTRACT_VERSION: u32 = 2;
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -36,15 +36,17 @@ pub enum DataKey {
     Leaderboard,
 }
 
-/// Reads the settings, creating them on first use and refreshing the instance
-/// rent in the same call.
+/// Reads the settings, creating or upgrading them on version change and
+/// refreshing the instance rent in the same call.
 pub fn config(env: &Env) -> Config {
     env.storage()
         .instance()
         .extend_ttl(LOOKUP_TTL_THRESHOLD, LOOKUP_TTL_EXTEND_TO);
 
-    if let Some(config) = env.storage().instance().get(&DataKey::Config) {
-        return config;
+    if let Some(config) = env.storage().instance().get::<_, Config>(&DataKey::Config) {
+        if config.version == CONTRACT_VERSION {
+            return config;
+        }
     }
 
     let config = Config {
@@ -81,14 +83,16 @@ pub fn read_game(env: &Env, player: &Address) -> Option<GameSession> {
     env.storage().temporary().get(&game_key(player))
 }
 
-/// Writes the session and pushes its TTL back up to seven days. `expires_at`
-/// is refreshed by the caller before writing.
-pub fn write_game(env: &Env, player: &Address, session: &GameSession) {
+/// Writes the session, renewing its temporary TTL to a full seven days when
+/// `renew_ttl` is true.
+pub fn write_game(env: &Env, player: &Address, session: &GameSession, renew_ttl: bool) {
     let key = game_key(player);
     env.storage().temporary().set(&key, session);
-    env.storage()
-        .temporary()
-        .extend_ttl(&key, SESSION_TTL_THRESHOLD, SESSION_TTL_EXTEND_TO);
+    if renew_ttl {
+        env.storage()
+            .temporary()
+            .extend_ttl(&key, SESSION_TTL_EXTEND_TO, SESSION_TTL_EXTEND_TO);
+    }
 }
 
 pub fn stats_key(player: &Address) -> DataKey {

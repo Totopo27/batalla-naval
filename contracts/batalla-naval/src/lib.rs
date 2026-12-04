@@ -26,8 +26,8 @@ pub struct Contract;
 
 #[contractimpl]
 impl Contract {
-    /// Starts a new session (restarting any previous one) and returns the
-    /// board with the fleet hidden.
+    /// Starts a new session (restarting any previous one; an active board with
+    /// at least one shot counts as a loss) and returns the board with the fleet hidden.
     pub fn new_game(env: Env, player: Address) -> Result<GameView, GameError> {
         game::new_game(&env, player)
     }

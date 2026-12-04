@@ -91,7 +91,7 @@ export function TtlPanel({ config, game, ledger }: TtlPanelProps) {
           </dl>
           <p className="tiny muted">
             {game
-              ? "Cada disparo que confirma el ledger reinicia la ventana. Si dejas la partida a medias más de 7 días, la sesión desaparece y tu historial queda intacto."
+              ? "Cuando queda 1 día o menos, un disparo confirmado renueva la ventana a 7 días. Si dejas la partida a medias más de 7 días, la sesión desaparece y tu historial queda intacto."
               : "Sin sesión abierta no hay nada que renovar: el contrato solo guarda tus estadísticas y la configuración."}
           </p>
         </div>

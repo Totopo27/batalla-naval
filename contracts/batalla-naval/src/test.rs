@@ -7,7 +7,8 @@ use soroban_sdk::{Address, Env, Vec};
 use crate::errors::GameError;
 use crate::fleet::{place_fleet, ship_mask, ship_size};
 use crate::storage::{
-    DataKey, DAY_LEDGERS, FLEET_SIZES, LOOKUP_TTL_EXTEND_TO, MAX_SHOTS, SESSION_TTL_EXTEND_TO,
+    DataKey, CONTRACT_VERSION, DAY_LEDGERS, FLEET_SIZES, LOOKUP_TTL_EXTEND_TO, MAX_SHOTS,
+    SESSION_TTL_EXTEND_TO, SESSION_TTL_THRESHOLD,
 };
 use crate::types::{GameSession, GameView, STATUS_LOST, STATUS_PLAYING, STATUS_WON};
 use crate::{Contract, ContractClient};
@@ -151,6 +152,7 @@ fn new_game_stores_a_valid_hidden_fleet() {
     assert_eq!(view.max_shots, MAX_SHOTS);
     assert_eq!(view.reveal.len(), 0, "fleet must stay hidden");
     assert_eq!(view.sunk_sizes.len(), 0, "nothing is sunk yet");
+    assert_eq!(view.sunk_ships.len(), 0, "no completed hulls yet");
 
     let session = session_of(&env, &contract_id, &player);
     assert_eq!(session.ships.len(), 5);
@@ -170,6 +172,37 @@ fn restarting_replaces_the_previous_session() {
     assert_eq!(first.game_id, 1);
     assert_eq!(second.game_id, 2);
     assert_eq!(second.shots_used, 0);
+
+    let stats = client.get_stats(&player);
+    assert_eq!(stats.games, 0);
+    assert_eq!(stats.losses, 0);
+    assert_eq!(stats.total_shots, 0);
+}
+
+#[test]
+fn restarting_after_a_shot_records_a_loss() {
+    let (env, contract_id, client) = setup();
+    let player = Address::generate(&env);
+
+    client.new_game(&player);
+    let session = session_of(&env, &contract_id, &player);
+    let empty = empty_cells(&env, session.fleet);
+    client.fire(&player, &empty.get_unchecked(0));
+    client.fire(&player, &empty.get_unchecked(1));
+
+    let restarted = client.new_game(&player);
+    assert_eq!(restarted.game_id, 2);
+    assert_eq!(restarted.shots_used, 0);
+    assert_eq!(restarted.status, STATUS_PLAYING);
+
+    let stats = client.get_stats(&player);
+    assert_eq!(stats.games, 1);
+    assert_eq!(stats.wins, 0);
+    assert_eq!(stats.losses, 1);
+    assert_eq!(stats.total_shots, 2);
+    assert_eq!(stats.best_shots, 0);
+    assert_eq!(stats.last_played, 1_700_000_000);
+    assert_eq!(client.get_leaderboard().len(), 0);
 }
 
 //
@@ -192,11 +225,13 @@ fn fire_rejects_cells_outside_the_board() {
     let (env, _, client) = setup();
     let player = Address::generate(&env);
     client.new_game(&player);
+    let before = client.get_game(&player);
 
     assert_eq!(
         client.try_fire(&player, &100).unwrap_err().unwrap(),
         GameError::OutOfBounds
     );
+    assert_eq!(client.get_game(&player), before);
 }
 
 #[test]
@@ -209,10 +244,12 @@ fn fire_rejects_repeated_cells() {
     let cell = empty_cells(&env, session.fleet).get_unchecked(0);
 
     client.fire(&player, &cell);
+    let before = client.get_game(&player);
     assert_eq!(
         client.try_fire(&player, &cell).unwrap_err().unwrap(),
         GameError::RepeatedShot
     );
+    assert_eq!(client.get_game(&player), before);
 }
 
 #[test]
@@ -249,12 +286,59 @@ fn hit_then_sunk_tracks_the_smallest_ship() {
     let first = client.fire(&player, &cells.get_unchecked(0));
     assert_eq!(first.outcome, crate::types::OUTCOME_HIT);
     assert_eq!(first.sunk_size, 0);
+    assert_eq!(first.sunk_ship, 0);
     assert_eq!(first.ships_left, 5);
+    let active = client.get_game(&player).unwrap();
+    assert_eq!(active.sunk_ships.len(), 0);
+    assert_eq!(active.reveal.len(), 0);
 
     let second = client.fire(&player, &cells.get_unchecked(1));
     assert_eq!(second.outcome, crate::types::OUTCOME_SUNK);
     assert_eq!(second.sunk_size, 2);
+    assert_eq!(second.sunk_ship, session.ships.get_unchecked(4));
     assert_eq!(second.ships_left, 4);
+    let active = client.get_game(&player).unwrap();
+    assert_eq!(
+        active.sunk_ships,
+        Vec::from_array(&env, [session.ships.get_unchecked(4)])
+    );
+    assert_eq!(active.reveal.len(), 0);
+}
+
+#[test]
+fn active_view_lists_only_completed_hulls_in_original_fleet_order() {
+    let (env, contract_id, client) = setup();
+    let player = Address::generate(&env);
+    let initial = client.new_game(&player);
+    assert_eq!(initial.sunk_ships.len(), 0);
+    assert_eq!(initial.reveal.len(), 0);
+
+    let session = session_of(&env, &contract_id, &player);
+    let first_ship = session.ships.get_unchecked(0);
+    let second_ship = session.ships.get_unchecked(1);
+    let last_ship = session.ships.get_unchecked(4);
+
+    let partial_cell = cells_of(&env, first_ship).get_unchecked(0);
+    let partial = client.fire(&player, &partial_cell);
+    assert_eq!(partial.outcome, crate::types::OUTCOME_HIT);
+    assert_eq!(partial.sunk_ship, 0);
+
+    for cell in cells_of(&env, last_ship).iter() {
+        client.fire(&player, &cell);
+    }
+    for cell in cells_of(&env, second_ship).iter() {
+        client.fire(&player, &cell);
+    }
+
+    let view = client.get_game(&player).unwrap();
+    assert_eq!(view.status, STATUS_PLAYING);
+    assert_eq!(
+        view.sunk_ships,
+        Vec::from_array(&env, [second_ship, last_ship])
+    );
+    assert_eq!(view.reveal.len(), 0);
+    assert!(!view.sunk_ships.contains(first_ship));
+    assert_eq!(view.sunk_ships.len(), 2);
 }
 
 #[test]
@@ -278,10 +362,21 @@ fn sinking_every_ship_wins_and_reveals_the_fleet() {
     assert_eq!(last.status, STATUS_WON);
     assert_eq!(last.ships_left, 0);
     assert_eq!(last.shots_left, MAX_SHOTS - 17);
+    let final_cell = ship_cells.get_unchecked(ship_cells.len() - 1);
+    let mut final_ship = 0;
+    for ship in session.ships.iter() {
+        if ship & (1u128 << final_cell) != 0 {
+            final_ship = ship;
+            break;
+        }
+    }
+    assert_ne!(final_ship, 0);
+    assert_eq!(last.sunk_ship, final_ship);
 
     let view: GameView = client.get_game(&player).unwrap();
     assert_eq!(view.status, STATUS_WON);
-    assert_eq!(view.reveal.len(), 5);
+    assert_eq!(view.reveal, session.ships);
+    assert_eq!(view.sunk_ships, view.reveal);
     assert_eq!(view.sunk_sizes.len(), 5, "every ship is down");
     assert!(view.finished_at > 0);
 }
@@ -318,11 +413,13 @@ fn finished_games_reject_more_shots() {
     let player = Address::generate(&env);
     client.new_game(&player);
     win(&client, &env, &contract_id, &player, 0);
+    let before = client.get_game(&player);
 
     assert_eq!(
         client.try_fire(&player, &50).unwrap_err().unwrap(),
         GameError::GameFinished
     );
+    assert_eq!(client.get_game(&player), before);
 }
 
 //
@@ -428,6 +525,8 @@ fn config_is_created_on_first_read() {
     assert_eq!(config.fleet_cells, 17);
     assert_eq!(config.session_ttl_ledgers, SESSION_TTL_EXTEND_TO);
     assert_eq!(config.fleet_sizes, Vec::from_array(&env, FLEET_SIZES));
+    assert_eq!(config.version, 2);
+    assert_eq!(config.version, CONTRACT_VERSION);
 }
 
 #[test]
@@ -456,6 +555,48 @@ fn every_shot_pushes_the_session_ttl_back_to_seven_days() {
     );
     let view = client.get_game(&player).unwrap();
     assert_eq!(view.expires_at, after + env.ledger().sequence());
+}
+
+#[test]
+fn firing_above_renewal_threshold_keeps_exact_expires_at() {
+    let (env, contract_id, client) = setup();
+    let player = Address::generate(&env);
+    client.new_game(&player);
+
+    // 4 days remain (> SESSION_TTL_THRESHOLD), so firing must not extend TTL.
+    env.ledger().with_mut(|ledger| {
+        ledger.sequence_number += 3 * DAY_LEDGERS;
+    });
+
+    let session = session_of(&env, &contract_id, &player);
+    let cell = empty_cells(&env, session.fleet).get_unchecked(0);
+    client.fire(&player, &cell);
+
+    let key = DataKey::Game(player.clone());
+    let actual_ttl = env.as_contract(&contract_id, || env.storage().temporary().get_ttl(&key));
+    assert!(actual_ttl > SESSION_TTL_THRESHOLD);
+    let view = client.get_game(&player).unwrap();
+    assert_eq!(view.expires_at, actual_ttl + env.ledger().sequence());
+    assert_eq!(view.expires_at, SESSION_TTL_EXTEND_TO);
+}
+
+#[test]
+fn restarting_grants_a_fresh_seven_day_window() {
+    let (env, contract_id, client) = setup();
+    let player = Address::generate(&env);
+    client.new_game(&player);
+
+    env.ledger().with_mut(|ledger| {
+        ledger.sequence_number += 3 * DAY_LEDGERS;
+    });
+
+    client.new_game(&player);
+    let key = DataKey::Game(player.clone());
+    let actual_ttl = env.as_contract(&contract_id, || env.storage().temporary().get_ttl(&key));
+    assert!(actual_ttl > SESSION_TTL_THRESHOLD);
+    let view = client.get_game(&player).unwrap();
+    assert_eq!(actual_ttl, SESSION_TTL_EXTEND_TO);
+    assert_eq!(view.expires_at, actual_ttl + env.ledger().sequence());
 }
 
 #[test]

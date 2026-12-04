@@ -3,18 +3,35 @@ use soroban_sdk::{Address, Env, Vec};
 use crate::errors::GameError;
 use crate::events::{GameFinished, GameStarted, ShotFired};
 use crate::fleet::{place_fleet, ship_size};
-use crate::storage::{self, SESSION_TTL_EXTEND_TO};
+use crate::storage::{self, SESSION_TTL_EXTEND_TO, SESSION_TTL_THRESHOLD};
 use crate::types::{
     GameSession, GameView, ShotResult, BOARD_SIZE, CELL_COUNT, OUTCOME_HIT, OUTCOME_LOST,
     OUTCOME_MISS, OUTCOME_SUNK, OUTCOME_WON, STATUS_LOST, STATUS_PLAYING, STATUS_WON,
 };
 
-/// Starts a new session, replacing any previous one: a player can abandon a
-/// board and start over, and the abandoned entry simply expires.
+/// Starts a new session, replacing any previous one. Abandoning a live game
+/// after firing at least one shot records a loss before opening the new board.
 pub fn new_game(env: &Env, player: Address) -> Result<GameView, GameError> {
     player.require_auth();
 
     let config = storage::config(env);
+    let now = env.ledger().timestamp();
+
+    if let Some(mut previous) = storage::read_game(env, &player) {
+        if previous.status == STATUS_PLAYING && previous.shots_used > 0 {
+            previous.status = STATUS_LOST;
+            previous.finished_at = now;
+            GameFinished {
+                player: player.clone(),
+                game_id: previous.game_id,
+                status: STATUS_LOST,
+                shots_used: previous.shots_used,
+            }
+            .publish(env);
+            crate::stats::record(env, &previous);
+        }
+    }
+
     let game_id = storage::next_game_id(env);
     let seed = fleet_seed(env, game_id);
 
@@ -26,7 +43,6 @@ pub fn new_game(env: &Env, player: Address) -> Result<GameView, GameError> {
         index += 1;
     }
 
-    let now = env.ledger().timestamp();
     let session = GameSession {
         player: player.clone(),
         game_id,
@@ -39,10 +55,10 @@ pub fn new_game(env: &Env, player: Address) -> Result<GameView, GameError> {
         status: STATUS_PLAYING,
         started_at: now,
         finished_at: 0,
-        expires_at: env.ledger().sequence() + SESSION_TTL_EXTEND_TO,
+        expires_at: env.ledger().sequence().saturating_add(SESSION_TTL_EXTEND_TO),
     };
 
-    storage::write_game(env, &player, &session);
+    storage::write_game(env, &player, &session, true);
 
     GameStarted {
         player: player.clone(),
@@ -79,6 +95,7 @@ pub fn fire(env: &Env, player: Address, cell: u32) -> Result<ShotResult, GameErr
 
     let mut outcome = OUTCOME_MISS;
     let mut sunk_size = 0;
+    let mut sunk_ship = 0;
     if session.fleet & bit != 0 {
         session.hits |= bit;
         outcome = OUTCOME_HIT;
@@ -89,6 +106,7 @@ pub fn fire(env: &Env, player: Address, cell: u32) -> Result<ShotResult, GameErr
                 if ship & session.hits == ship {
                     outcome = OUTCOME_SUNK;
                     sunk_size = ship_size(ship);
+                    sunk_ship = ship;
                 }
                 break;
             }
@@ -110,9 +128,14 @@ pub fn fire(env: &Env, player: Address, cell: u32) -> Result<ShotResult, GameErr
     if finished_now {
         session.finished_at = env.ledger().timestamp();
     }
-    // Every shot is activity, so the session rent is renewed here.
-    session.expires_at = env.ledger().sequence() + SESSION_TTL_EXTEND_TO;
-    storage::write_game(env, &player, &session);
+    // Every shot checks the renewal threshold; when one day or less remains,
+    // extend both ledger rent and `expires_at` together to seven days.
+    let ledger_seq = env.ledger().sequence();
+    let renew_ttl = session.expires_at <= ledger_seq.saturating_add(SESSION_TTL_THRESHOLD);
+    if renew_ttl {
+        session.expires_at = ledger_seq.saturating_add(SESSION_TTL_EXTEND_TO);
+    }
+    storage::write_game(env, &player, &session, renew_ttl);
 
     ShotFired {
         player: player.clone(),
@@ -138,6 +161,7 @@ pub fn fire(env: &Env, player: Address, cell: u32) -> Result<ShotResult, GameErr
         cell,
         outcome,
         sunk_size,
+        sunk_ship,
         shots_used: session.shots_used,
         shots_left: session.max_shots - session.shots_used,
         ships_left: ships_left(&session),
@@ -160,11 +184,13 @@ pub fn view(env: &Env, session: &GameSession) -> GameView {
     };
 
     let mut sunk_sizes = Vec::new(env);
+    let mut sunk_ships = Vec::new(env);
     let mut index = 0;
     while index < session.ships.len() {
         let ship = session.ships.get_unchecked(index);
         if session.hits & ship == ship {
             sunk_sizes.push_back(ship_size(ship));
+            sunk_ships.push_back(ship);
         }
         index += 1;
     }
@@ -183,6 +209,7 @@ pub fn view(env: &Env, session: &GameSession) -> GameView {
         started_at: session.started_at,
         finished_at: session.finished_at,
         sunk_sizes,
+        sunk_ships,
         expires_at: session.expires_at,
         current_ledger: env.ledger().sequence(),
         reveal,
