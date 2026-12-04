@@ -9,6 +9,8 @@
   "scripts": {
     "client:build": "npm run build --workspace batalla-naval-client",
     "dev": "npm run client:build && vite",
+    "prototype": "vite --host 127.0.0.1 --open /batalla-naval/prototype.html",
+    "build:prototype": "vite build --config vite.prototype.config.ts",
     "build": "npm run client:build && tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
@@ -19,12 +21,14 @@
     "@stellar/stellar-sdk": "^16.0.1",
     "batalla-naval-client": "*",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^5.9.3",
     "vite": "^8.4.1",

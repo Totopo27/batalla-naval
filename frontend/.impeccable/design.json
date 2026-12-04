@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T20:20:00Z",
+  "title": "Physical tile board trial",
+  "extensions": {
+    "colorMeta": {
+      "ground": { "role": "neutral", "displayName": "Pale mineral tabletop" },
+      "water": { "role": "primary", "displayName": "Confirmed water" },
+      "impact": { "role": "secondary", "displayName": "Confirmed impact ink" }
+    },
+    "shadows": [
+      { "name": "help-panel", "value": "0 12px 38px #29352824", "purpose": "Secondary instruction disclosure." }
+    ],
+    "motion": [
+      { "name": "simulated-confirmation", "value": "850ms", "purpose": "Demonstrates a pending state without pretending to be a network transaction." },
+      { "name": "tile-flip", "value": "THREE.MathUtils.damp, lambda 10", "purpose": "Turns the confirmed reverse face upward; snaps with reduced motion." }
+    ],
+    "breakpoints": [
+      { "name": "compact", "value": "760px" },
+      { "name": "wide", "value": "1500px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Attack",
+      "kind": "button",
+      "refersTo": "attack-button",
+      "description": "Confirms a selected prototype target; never opens a wallet.",
+      "html": "<button class=\"trial-attack\">Atacar <span aria-hidden=\"true\">→</span></button>",
+      "css": ".trial-attack { font: 400 14px Barlow, sans-serif; color: #fafbf7; background: #283228; padding: 17px 22px; border: 1px solid #283228; border-radius: 5px; min-width: 174px; } .trial-attack:focus-visible { outline: 2px solid #23667e; outline-offset: 5px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Physical tile board",
+    "overview": "Scope is the local prototype only, not the existing production app. A minimal daylight tabletop puts the board and confirmed result transitions before documentation.",
+    "keyCharacteristics": ["Board-first", "Tactile", "Minimal", "Explicitly simulated"],
+    "rules": [
+      { "name": "Confirmed reverse face", "body": "Pending selections reveal no outcome.", "section": "elevation" }
+    ],
+    "dos": ["Keep the simulation notice visible.", "Provide keyboard and 2D access."],
+    "donts": ["Do not replace the production app.", "Do not imply a wallet transaction occurred."]
+  }
+}
