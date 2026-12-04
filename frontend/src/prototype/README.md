@@ -19,8 +19,8 @@ Vite prints another port if 5173 is occupied.
 - Press **Atacar** to start a short simulated confirmation.
 - A confirmed result flips the tile: ring for water, cross for impact.
 - Focus the 3D board and use arrow keys, then Tab to the attack button.
-- **Vista 2D** exposes labeled native coordinate buttons and is also the fallback
-  when WebGL is unavailable. Sound is opt-in and honors the mute control.
+- The default board has no view selector. If WebGL is unavailable, labeled native
+  coordinate buttons appear automatically. Sound is opt-in and honors mute.
 - **Reiniciar** clears only the current in-memory trial. Reduced motion disables
   the flip and pending animation.
 
@@ -69,4 +69,12 @@ own cells. A silent cannonball strikes the finishing tile; the two halves split
 and sink while the next turn remains playable. The regular shot effect is the
 only audio. Reduced-motion and 2D views mark the completed hull without moving it.
 For a quick test, confirm shots on **G9 and H9**; for a vertical hull, use **I4,
-I5 and I6**. Reset to repeat. Switching back to 3D does not replay past sinkings.
+I5 and I6**. Reset to repeat.
+
+## End of the match
+
+Victory unfurls signal flags after the last ship has finished sinking. Defeat
+lowers a torn flag after the shot limit is exhausted. Both display the confirmed
+result, actual shot count and **Volver a jugar**, which clears the in-memory
+match. The effects run once per match and add no sound. Reduced motion shows
+the same result and replay action immediately, without spatial animation.

@@ -10,6 +10,7 @@ import {
 } from "../lib/battleship";
 import { TRIAL_DELAY_MS, TRIAL_SHOT_LIMIT, createTrial, trialReducer } from "./model";
 import { TileScene } from "./TileScene";
+import { MatchOutcome } from "./MatchOutcome";
 import { createShotAudio } from "./shot-audio";
 import missSound from "./audio/large-underwater-explosion-190270.mp3";
 import hitSound from "./audio/massive-explosion-2-397983.mp3";
@@ -40,7 +41,6 @@ function Symbol({ kind }: { kind: "reset" | "help" | "sound" | "arrow" }) {
 
 export function Prototype() {
   const [state, dispatch] = useReducer(trialReducer, undefined, createTrial);
-  const [flat, setFlat] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [sound, setSound] = useState(false);
   const [soundLoading, setSoundLoading] = useState(false);
@@ -55,7 +55,7 @@ export function Prototype() {
   const busy = state.pending !== null;
   const finished = state.status !== STATUS_PLAYING;
   const select = useCallback((cell: number) => dispatch({ type: "select", cell }), []);
-  const fallback = useCallback(() => { setUnavailable(true); setFlat(true); }, []);
+  const fallback = useCallback(() => setUnavailable(true), []);
 
   useEffect(() => {
     if (state.pending === null) return;
@@ -90,8 +90,8 @@ export function Prototype() {
   };
 
   const status = busy ? "Confirmando resultado simulado…"
-    : state.status === STATUS_WON ? "Flota completa. Bien jugado."
-      : finished ? "Sin disparos. La flota se revela."
+    : state.status === STATUS_WON ? "Victoria. Hundiste toda la flota."
+      : finished ? "Derrota. Se agotaron tus disparos."
         : state.lastCell !== null ? `${cellLabel(state.lastCell)} · ${MARKS[state.lastOutcome === "sunk" ? "sunk" : state.lastOutcome ?? "empty"]}`
           : "Una coordenada. Una decisión.";
 
@@ -104,10 +104,6 @@ export function Prototype() {
         </a>
         <span className="trial-label">Prueba local <span>· sin wallet</span></span>
         <nav className="trial-tools" aria-label="Controles de la prueba">
-          <button className="tool-button view-toggle" type="button" aria-pressed={flat}
-            onClick={() => setFlat(!flat)} disabled={unavailable}>
-            {flat ? "Vista 3D" : "Vista 2D"}
-          </button>
           <button className="tool-button" type="button" aria-pressed={sound}
             disabled={soundLoading} aria-busy={soundLoading}
             title={soundError ? "No se pudo cargar el sonido. Pulsa para reintentar." : undefined}
@@ -124,7 +120,7 @@ export function Prototype() {
             <div className="help-content">
               <h2>Encuentra la flota.</h2>
               <p>Selecciona una casilla y pulsa Atacar. La pieza gira cuando se confirma el resultado simulado.</p>
-              <p>Usa las flechas del teclado sobre el tablero, o cambia a Vista 2D para recorrer sus botones.</p>
+              <p>Usa las flechas del teclado sobre el tablero y pulsa Tab para ir a Atacar.</p>
               <p>Agua: círculo azul. Impacto: cruz naranja. Cinco barcos, {TRIAL_SHOT_LIMIT} disparos.</p>
               <small>Esta prueba no usa Stellar, no firma transacciones y no guarda tu progreso.</small>
             </div>
@@ -154,16 +150,16 @@ export function Prototype() {
             <span>Tablero de ataque <span className="board-dimension">/ 10 × 10</span></span>
             <span className="shot-counter"><strong>{TRIAL_SHOT_LIMIT - state.shots_used}</strong> disparos</span>
           </div>
-          <div className="trial-stage" tabIndex={flat ? -1 : 0} role="group"
-            aria-label="Tablero 3D. Usa las flechas para seleccionar una coordenada y Tab para ir a Atacar."
+          <div className="trial-stage" tabIndex={unavailable ? -1 : 0} role="group"
+            aria-label="Tablero. Usa las flechas para seleccionar una coordenada y Tab para ir a Atacar."
             onKeyDown={(event) => {
               const deltas: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -10, ArrowDown: 10 };
               const delta = deltas[event.key];
-              if (delta === undefined || flat) return;
+              if (delta === undefined || unavailable) return;
               event.preventDefault();
               select(Math.min(99, Math.max(0, (state.selected ?? 44) + delta)));
             }}>
-            {flat ? (
+            {unavailable ? (
               <div className="flat-board" role="group" aria-label="Tablero accesible de 10 por 10">
                 {board.map((cell) => (
                   <button type="button" key={cell.index} data-mark={cell.mark}
@@ -189,11 +185,12 @@ export function Prototype() {
               <TileScene squares={board} wrecks={state.wrecks} selected={state.selected} pending={state.pending}
                 disabled={busy || finished} onSelect={select} onUnavailable={fallback} />
             )}
+            <MatchOutcome state={state} onReplay={() => dispatch({ type: "reset" })} />
           </div>
           <div className="trial-legend" aria-hidden="true">
             <span><i className="legend-water" /> Agua</span>
             <span><i className="legend-impact" /> Impacto</span>
-            <span>{unavailable ? "3D no disponible · tablero 2D activo" : flat ? "Selecciona una coordenada" : "Toca una pieza para apuntar"}</span>
+            <span>{unavailable ? "Tablero accesible activo" : "Toca una pieza para apuntar"}</span>
           </div>
         </div>
       </section>

@@ -130,6 +130,7 @@ function createScene(host: HTMLElement, select: (cell: number) => void, unavaila
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let state: SceneState = { squares: [], selected: null, pending: null, disabled: true, wrecks: [] };
   let initialized = false;
+  const seenWrecks = new Set<string>();
   const effects = new Map<ReturnType<typeof createSinkingShip>, number>();
   function clearShips() {
     for (const effect of effects.keys()) effect.dispose();
@@ -211,8 +212,15 @@ function createScene(host: HTMLElement, select: (cell: number) => void, unavaila
   return {
     update(next: SceneState) {
       if (!next.wrecks.length && effects.size) clearShips();
-      if (initialized && !motion.matches && next.wrecks.length > state.wrecks.length) {
-        for (const wreck of next.wrecks.slice(state.wrecks.length)) {
+      const nextKeys = new Set(next.wrecks.map((wreck) => wreck.cells.join(",")));
+      for (const key of Array.from(seenWrecks)) {
+        if (!nextKeys.has(key)) seenWrecks.delete(key);
+      }
+      for (const wreck of next.wrecks) {
+        const key = wreck.cells.join(",");
+        if (seenWrecks.has(key)) continue;
+        seenWrecks.add(key);
+        if (initialized && !motion.matches && wreck.animate !== false) {
           const effect = createSinkingShip(wreck);
           scene.add(effect.root);
           effects.set(effect, performance.now());

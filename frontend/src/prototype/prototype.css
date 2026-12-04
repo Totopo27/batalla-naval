@@ -1,4 +1,4 @@
-/* Isolated prototype styles: never imported by the production entry. */
+/* Shared approved board styles (used by both offline prototype and live Stellar app). */
 @font-face {
   font-family: Barlow;
   font-style: normal;
@@ -161,6 +161,62 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
 .flat-board button[data-mark="hit"], .flat-board button[data-mark="sunk"] { background: #bd4e20; color: white; }
 .flat-board button[data-mark="afloat"] { background: #71796e; color: white; }
 .flat-mark { display: block; width: 18px; height: 18px; margin: 0 auto; }
+.match-outcome {
+  position: absolute;
+  z-index: 2;
+  inset: 12% max(12px, 15%) auto;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 22px 16px;
+  background: #fafbf7;
+  color: #365845;
+  border: 1px solid #cdd3c6;
+  border-radius: 6px;
+  box-shadow: 0 16px 36px #28322826;
+  text-align: center;
+  animation: outcome-arrive 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+/* Let the final miniature finish its 3.05-second sinking before celebrating. */
+.match-outcome[data-result="won"] { animation-delay: 3.1s; }
+.match-outcome[data-result="lost"] { color: #9c431e; animation-delay: 150ms; }
+.match-outcome[data-immediate="true"],
+.match-outcome[data-immediate="true"] .outcome-flag,
+.match-outcome[data-immediate="true"] .outcome-flag-left,
+.match-outcome[data-immediate="true"] .outcome-wave,
+.match-outcome[data-immediate="true"] .outcome-lowered-flag {
+  animation-delay: 0ms;
+}
+.match-outcome h2 { margin: 0; font-size: clamp(28px, 4vw, 42px); line-height: 1; }
+.match-outcome p { margin: 0; font-size: 17px; line-height: 1.3; color: #283228; }
+.match-outcome .outcome-summary { font-size: 14px; color: #56614f; }
+.outcome-signal { width: 128px; height: 80px; overflow: visible; }
+.outcome-flag { transform-box: fill-box; transform-origin: left center; animation: signal-unfurl 750ms 3.4s both; }
+.outcome-flag-left { transform-origin: right center; animation-delay: 3.6s; }
+.outcome-wave { transform-origin: 80px 85px; animation: signal-wave 1.2s 3.4s both; }
+.outcome-lowered-flag { animation: signal-lower 1.3s 350ms both; }
+[data-result="lost"] .outcome-wave { animation: signal-drain 1.3s 350ms both; }
+.outcome-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
+.outcome-actions .outcome-replay { margin-top: 0; }
+.outcome-replay {
+  margin-top: 8px; padding: 12px 22px; border: 1px solid #283228;
+  border-radius: 4px; background: #283228; color: #fafbf7; min-height: 44px;
+}
+.outcome-replay:hover:not(:disabled) { background: #43573b; }
+.outcome-replay:disabled { background: #d6dbd0; border-color: #d6dbd0; color: #5d6856; }
+.outcome-inspect {
+  padding: 12px 18px; border: 1px solid #cdd3c6; border-radius: 4px;
+  background: transparent; color: #283228; min-height: 44px;
+}
+.outcome-inspect:hover { border-color: #283228; background: #eff0ec; }
+@keyframes outcome-arrive {
+  from { opacity: 0; visibility: hidden; transform: translateY(12px); }
+  to { opacity: 1; visibility: visible; transform: translateY(0); }
+}
+@keyframes signal-unfurl { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes signal-wave { from { opacity: 0.8; transform: scale(0.4); } to { opacity: 0; transform: scale(1.4); } }
+@keyframes signal-lower { from { transform: translateY(0); } to { transform: translateY(30px); } }
+@keyframes signal-drain { from { opacity: 1; transform: scaleX(1); } to { opacity: 0.25; transform: scaleX(0.6); } }
 @keyframes pending-blink { to { opacity: 0.35; } }
 
 @media (min-width: 1500px) {
@@ -176,7 +232,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
   .trial-label span { display: block; margin-top: 4px; }
   .trial-tools { gap: 12px; }
   .tool-button span { display: none; }
-  .view-toggle { font-size: 10px; }
   .trial-playfield { display: flex; flex-direction: column; gap: 16px; }
   .trial-fleet { align-self: stretch; padding: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .trial-fleet h1, .fleet-rule, .trial-fleet li > span:last-child { display: none; }

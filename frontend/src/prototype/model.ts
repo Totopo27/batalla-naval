@@ -20,7 +20,7 @@ const TRIAL_FLEET = [
 export const TRIAL_SHOT_LIMIT = 60;
 export const TRIAL_DELAY_MS = 850;
 
-export type Wreck = { cells: number[]; impact: number };
+export type Wreck = { cells: number[]; impact: number; animate?: boolean };
 
 export type TrialState = BoardInput & {
   wrecks: Wreck[];
